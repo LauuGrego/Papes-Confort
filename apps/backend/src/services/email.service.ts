@@ -471,7 +471,7 @@ export async function sendAdminNewPaidOrderNotificationEmail(data: AdminOrderNot
   const formattedDiscount = Number(data.bankDiscount).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
   const paymentLabel = data.paymentMethod === 'CARD'
-    ? `Tarjeta (Mobbex)${data.installmentsCount ? ` - ${data.installmentsCount} cuotas` : ''}`
+    ? `Tarjeta de Crédito / Débito${data.installmentsCount ? ` - ${data.installmentsCount} cuotas` : ''}`
     : 'Transferencia Bancaria';
 
   const shippingLabel = data.shippingType === 'LOCAL_PICKUP'
@@ -596,11 +596,11 @@ export async function sendAdminNewPaidOrderNotificationEmail(data: AdminOrderNot
 
       <!-- INSTRUCCIONES DE SINCRONIZACIÓN -->
       <div style="background-color: #f1f5f9; border-radius: 8px; padding: 14px; margin-top: 20px; font-size: 12px; color: #475569; line-height: 1.6;">
-        <strong style="color: #0f172a;">📌 Flujo de Sincronización Automática:</strong>
+        <strong style="color: #0f172a;">Flujo de actualización de stock:</strong>
         <ol style="margin: 6px 0 0 0; padding-left: 20px;">
-          <li>Al facturar los productos en GesCom, el stock del sistema de gestión se descontará de manera definitiva.</li>
-          <li>En el próximo minuto, el <strong>middleware de sincronización</strong> detectará el stock actualizado en GesCom y lo reflejará en la tienda web.</li>
-          <li>Cuando despaches el pedido, podés ingresar al panel de control web y cambiar el estado a <strong>ENVIADO</strong>.</li>
+          <li>Al facturar los productos en GesCom, el stock del local se descontará de manera definitiva.</li>
+          <li>El sistema actualizará automáticamente el stock en la tienda web.</li>
+          <li>Cuando despaches el pedido, podés ingresar al panel de administración y cambiar el estado a <strong>ENVIADO</strong>.</li>
         </ol>
       </div>
 

@@ -139,7 +139,7 @@ router.post('/change-password-request', async (req, res, next) => {
       passwordSecurityService.cancelPendingRequest(user.id, 'CUSTOMER_PASSWORD_CHANGE');
       res.status(400).json({
         success: false,
-        error: `No se pudo enviar el correo de verificación a ${customer.email}: ${emailErr.message || 'Error SMTP'}`,
+        error: `No pudimos enviar el correo de verificación a ${customer.email}. Por favor intentalo nuevamente en unos minutos.`,
       } as ApiResponse);
       return;
     }
@@ -320,7 +320,7 @@ router.post('/change-email-request', async (req, res, next) => {
       passwordSecurityService.cancelPendingRequest(user.id, 'CUSTOMER_EMAIL_CHANGE');
       res.status(400).json({
         success: false,
-        error: `No se pudo enviar el correo de verificación a ${customer.email}: ${emailErr.message || 'Error SMTP'}`,
+        error: `No pudimos enviar el correo de verificación a ${customer.email}. Por favor intentalo nuevamente en unos minutos.`,
       } as ApiResponse);
       return;
     }

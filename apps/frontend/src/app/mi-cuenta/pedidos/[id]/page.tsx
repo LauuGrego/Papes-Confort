@@ -310,14 +310,9 @@ export default function DetallePedidoPage() {
             <p>
               <strong>Forma de Pago:</strong>{' '}
               {order.paymentMethod === 'CARD'
-                ? `Tarjeta (Mobbex)${order.installmentsCount ? ` - ${order.installmentsCount} cuotas` : ''}`
+                ? `Tarjeta de Débito / Crédito${order.installmentsCount ? ` - ${order.installmentsCount} cuotas` : ''}`
                 : 'Transferencia Bancaria'}
             </p>
-            {order.gatewayCheckoutId && (
-              <p className="font-mono text-[11px] text-slate-500">
-                ID Checkout: {order.gatewayCheckoutId}
-              </p>
-            )}
           </div>
 
           {/* Si es transferencia y aún no está pagado, mostrar datos bancarios */}
