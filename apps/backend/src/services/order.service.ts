@@ -411,9 +411,11 @@ export async function createOrderFromCart(
         bankAccount: undefined,
       };
     } catch (mobbexErr: any) {
-      // Si falla Mobbex, restaurar stock y cancelar inmediatamente
-      await restoreStockAndCancel(createdOrder.id, `Fallo al iniciar checkout en pasarela Mobbex: ${mobbexErr.message}`);
-      const err: any = new Error(`No se pudo iniciar la sesión de pago en Mobbex: ${mobbexErr.message}`);
+      console.error('[order.service] Fallo al iniciar checkout con tarjeta:', mobbexErr?.message || mobbexErr);
+      await restoreStockAndCancel(createdOrder.id, 'No se pudo iniciar el proceso de pago con tarjeta.');
+      const err: any = new Error(
+        'No pudimos iniciar el proceso de pago con tarjeta en este momento. Por favor intentalo nuevamente en unos minutos o elegí Transferencia Bancaria.'
+      );
       err.statusCode = 502;
       throw err;
     }
@@ -609,7 +611,7 @@ export async function applyPaymentResult(
   if (result === PaymentResult.REJECTED) {
     const cancelled = await restoreStockAndCancel(
       order.id,
-      `Pago rechazado por Mobbex (código: ${meta?.paymentStatus || 'rechazado'})`
+      'El pago con tarjeta no pudo ser aprobado.'
     );
 
     return prisma.order.update({

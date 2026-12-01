@@ -86,9 +86,10 @@ router.post('/upload-flyer', async (req, res, next) => {
     const apiSecret = process.env.CLOUDINARY_API_SECRET;
 
     if (!cloudName || !apiKey || !apiSecret) {
+      console.error('[admin/settings] Credenciales de carga de imágenes no configuradas.');
       res.status(500).json({
         success: false,
-        error: 'Las credenciales de Cloudinary no están configuradas en el servidor.',
+        error: 'El servicio de carga de imágenes no está disponible en este momento.',
       });
       return;
     }
@@ -130,9 +131,10 @@ router.post('/upload-image', async (req, res, next) => {
     const apiSecret = process.env.CLOUDINARY_API_SECRET;
 
     if (!cloudName || !apiKey || !apiSecret) {
+      console.error('[admin/settings] Credenciales de carga de imágenes no configuradas.');
       res.status(500).json({
         success: false,
-        error: 'Las credenciales de Cloudinary no están configuradas en el servidor.',
+        error: 'El servicio de carga de imágenes no está disponible en este momento.',
       });
       return;
     }
@@ -244,7 +246,7 @@ router.post('/change-password-request', async (req, res, next) => {
       passwordSecurityService.cancelPendingRequest(user.id, 'PASSWORD_CHANGE');
       res.status(400).json({
         success: false,
-        error: `No se pudo enviar el correo a ${userEmail}: ${emailErr.message || 'Error en el servidor de correo SMTP'}`,
+        error: `No pudimos enviar el correo a ${userEmail}. Por favor intentalo nuevamente en unos minutos.`,
       });
       return;
     }
@@ -400,7 +402,7 @@ router.post('/change-email-request', async (req, res, next) => {
     });
 
     if (!dbUser) {
-      res.status(404).json({ success: false, error: 'Usuario no encontrado en la base de datos.' });
+      res.status(404).json({ success: false, error: 'Usuario no encontrado.' });
       return;
     }
 
@@ -479,7 +481,7 @@ router.post('/change-email-request', async (req, res, next) => {
       passwordSecurityService.cancelPendingRequest(user.id, 'EMAIL_CHANGE');
       res.status(400).json({
         success: false,
-        error: `No se pudo enviar el correo a ${currentEmail}: ${emailErr.message || 'Error en el servidor de correo SMTP'}`,
+        error: `No pudimos enviar el correo a ${currentEmail}. Por favor intentalo nuevamente en unos minutos.`,
       });
       return;
     }

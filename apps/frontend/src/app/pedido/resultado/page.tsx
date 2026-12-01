@@ -252,12 +252,12 @@ function ResultadoPedidoContent() {
                 ) : isExpiredReturn ? (
                   <>
                     El tiempo límite para abonar el pedido{' '}
-                    <strong className="text-slate-900 font-mono">#{orderNumber}</strong> en la pasarela ha
-                    vencido. No se ha realizado ningún cargo.
+                    <strong className="text-slate-900 font-mono">#{orderNumber}</strong> ha vencido.
+                    No se ha realizado ningún cargo.
                   </>
                 ) : (
                   <>
-                    La pasarela de pagos rechazó la transacción para el pedido{' '}
+                    No se pudo procesar el pago con tu tarjeta para el pedido{' '}
                     <strong className="text-slate-900 font-mono">#{orderNumber}</strong>. No se ha realizado
                     ningún cargo a tu tarjeta.
                   </>

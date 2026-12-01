@@ -30,7 +30,7 @@ router.post('/', validateBody(createOrderSchema), async (req: Request, res: Resp
     });
 
     if (!customer) {
-      res.status(404).json({ success: false, error: 'Cliente no encontrado en la base de datos.' });
+      res.status(404).json({ success: false, error: 'No encontramos tu cuenta. Por favor iniciá sesión nuevamente.' });
       return;
     }
 

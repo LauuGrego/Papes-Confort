@@ -359,7 +359,7 @@ function CatalogoContent() {
             </div>
             <div>
               <p className="text-xs sm:text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                <span>Rubro Outlet GesCom · Papes Confort</span>
+                <span>Sección Outlet · Papes Confort</span>
                 <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold text-amber-900 border border-amber-500/30">
                   Stock Limitado
                 </span>

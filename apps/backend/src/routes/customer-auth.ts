@@ -161,7 +161,7 @@ router.post('/register-request', async (req, res, next) => {
       passwordSecurityService.cancelPendingRequest(cleanEmail, 'CUSTOMER_REGISTRATION');
       res.status(400).json({
         success: false,
-        error: `No se pudo enviar el correo de confirmación a ${cleanEmail}: ${emailErr.message || 'Error en servidor de correo'}`,
+        error: `No pudimos enviar el correo de confirmación a ${cleanEmail}. Por favor intentalo nuevamente en unos minutos.`,
       } as ApiResponse);
       return;
     }

@@ -74,7 +74,7 @@ const STATUS_CONFIG: Record<
     icon: Clock,
   },
   [OrderStatus.PENDING_GATEWAY]: {
-    label: 'Esperando Pasarela',
+    label: 'Esperando Pago',
     bg: 'bg-slate-100',
     text: 'text-slate-700',
     border: 'border-slate-300',
@@ -432,7 +432,7 @@ export default function AdminPedidosPage() {
             >
               <option value="ALL">Todos los medios</option>
               <option value={PaymentMethod.TRANSFER}>Transferencia Bancaria</option>
-              <option value={PaymentMethod.CARD}>Tarjeta (Mobbex)</option>
+              <option value={PaymentMethod.CARD}>Tarjeta de Crédito / Débito</option>
             </select>
           </div>
         </div>
@@ -567,7 +567,7 @@ export default function AdminPedidosPage() {
                           ) : (
                             <>
                               <CreditCard className="h-3.5 w-3.5 text-brand-red" />
-                              <span>Tarjeta (Mobbex)</span>
+                              <span>Tarjeta</span>
                             </>
                           )}
                         </div>
@@ -764,15 +764,9 @@ export default function AdminPedidosPage() {
                     <span className="font-bold text-slate-800">
                       {selectedOrder.paymentMethod === PaymentMethod.TRANSFER
                         ? 'Transferencia Bancaria'
-                        : 'Tarjeta de Crédito / Débito (Mobbex)'}
+                        : 'Tarjeta de Crédito / Débito'}
                     </span>
                   </div>
-
-                  {selectedOrder.paymentStatus && (
-                    <span className="text-[11px] text-slate-500 font-mono bg-slate-100 px-2.5 py-0.5 rounded-lg">
-                      Estado Gateway: {selectedOrder.paymentStatus}
-                    </span>
-                  )}
                 </div>
 
                 {selectedOrder.bankAccount && (

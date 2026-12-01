@@ -17,8 +17,8 @@ export function errorHandler(
     rawMessage.includes('Error querying the database');
 
   const message = isDatabaseOrInternalError
-    ? 'El servicio se encuentra procesando muchas solicitudes. Por favor, intentá nuevamente en unos instantes.'
-    : rawMessage || 'Error interno del servidor';
+    ? 'No pudimos completar tu solicitud en este momento. Por favor, intentá nuevamente en unos instantes.'
+    : rawMessage || 'Ocurrió un inconveniente inesperado. Por favor, intentá nuevamente.';
 
   res.status(status).json({
     success: false,

@@ -92,7 +92,7 @@ export default function GoogleAuthButton({
         onError?.(errorMsg);
       }
     } catch (err: any) {
-      const errorMsg = err.message || 'Error de conexión con el servidor.';
+      const errorMsg = err.message || 'No pudimos conectarnos en este momento. Intentalo nuevamente.';
       setAuthError(errorMsg);
       onError?.(errorMsg);
     } finally {

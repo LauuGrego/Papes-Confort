@@ -161,7 +161,7 @@ export async function fetchApi<T>(
       if (!response.ok) {
         return {
           success: false,
-          error: data.error || `HTTP error! status: ${response.status}`,
+          error: data.error || 'Ocurrió un inconveniente al procesar tu solicitud. Intentalo nuevamente.',
           message: data.message,
         };
       }
@@ -172,7 +172,7 @@ export async function fetchApi<T>(
     console.error(`API Fetch Error [${url}]:`, error);
     return {
       success: false,
-      error: error.message || 'Network connection error',
+      error: 'No pudimos conectarnos en este momento. Verificá tu conexión a internet e intentalo nuevamente.',
     };
   }
 }
