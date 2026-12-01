@@ -16,7 +16,6 @@ import { getOrCreateCart, getCartWithItems } from './cart.service';
 import { isProductOfferActive } from './product.service';
 import { createMobbexCheckout } from './mobbex.service';
 import {
-  sendCustomerOrderCreatedEmail,
   sendCustomerPaymentApprovedEmail,
   sendCustomerTransferPendingEmail,
   sendCustomerOrderCancelledEmail,
@@ -78,13 +77,13 @@ export function mapOrderToDetailDto(
   const rawBankAccount = bankAccount || order.bankAccount;
   const bankAccountDto: BankAccountDto | null = rawBankAccount
     ? {
-        id: rawBankAccount.id,
-        alias: rawBankAccount.alias,
-        cbu: rawBankAccount.cbu,
-        bankName: rawBankAccount.bankName,
-        accountHolder: rawBankAccount.accountHolder,
-        isActive: rawBankAccount.isActive,
-      }
+      id: rawBankAccount.id,
+      alias: rawBankAccount.alias,
+      cbu: rawBankAccount.cbu,
+      bankName: rawBankAccount.bankName,
+      accountHolder: rawBankAccount.accountHolder,
+      isActive: rawBankAccount.isActive,
+    }
     : null;
 
   return {
@@ -133,7 +132,7 @@ async function getSettingNumber(key: string, defaultValue: number): Promise<numb
       const val = parseFloat(setting.value);
       if (!isNaN(val)) return val;
     }
-  } catch {}
+  } catch { }
   return defaultValue;
 }
 
@@ -144,7 +143,7 @@ async function getSettingString(key: string, defaultValue: string): Promise<stri
   try {
     const setting = await prisma.setting.findUnique({ where: { key } });
     if (setting?.value) return setting.value;
-  } catch {}
+  } catch { }
   return defaultValue;
 }
 
@@ -343,7 +342,10 @@ export async function createOrderFromCart(
         where: { orderId: order.id },
       });
 
-      // d. Marcar carrito como ORDERED
+      // d. Vaciar ítems y marcar carrito como ORDERED
+      await tx.cartItem.deleteMany({
+        where: { cartId: cart.id },
+      });
       await tx.cart.update({
         where: { id: cart.id },
         data: { status: 'ORDERED' },
@@ -371,7 +373,7 @@ export async function createOrderFromCart(
 
     const frontendBase = originUrl || env.CORS_ORIGIN || 'http://localhost:3000';
     const returnUrl = `${frontendBase}/pedido/resultado?orderNumber=${encodeURIComponent(createdOrder.orderNumber)}`;
-    
+
     // Determinar URL de webhook
     const backendBase = env.MOBBEX_WEBHOOK_URL || `${frontendBase.replace(':3000', `:${env.PORT}`)}/api/webhooks/mobbex`;
     const webhookUrl = env.MOBBEX_WEBHOOK_URL || `${backendBase}`;
@@ -394,14 +396,6 @@ export async function createOrderFromCart(
           paymentUrl: mobbexRes.url,
         },
       });
-
-      // Enviar correo de confirmación de pedido generado
-      sendCustomerOrderCreatedEmail({
-        name: customer.name,
-        email: customer.email,
-        orderNumber: updatedOrder.orderNumber,
-        total: Number(updatedOrder.total),
-      }).catch(() => {});
 
       const itemsWithProduct = verifiedItems.map((vi, index) => ({
         ...createdOrderItems[index],
@@ -457,7 +451,7 @@ export async function createOrderFromCart(
     total: Number(createdOrder.total),
     bank: bankAccountDto,
     instructions: transferInstructions,
-  }).catch(() => {});
+  }).catch(() => { });
 
   const itemsWithProduct = verifiedItems.map((vi, index) => ({
     ...createdOrderItems[index],
@@ -527,7 +521,7 @@ export async function restoreStockAndCancel(orderId: string, reason: string): Pr
     email: order.customerEmail,
     orderNumber: order.orderNumber,
     reason,
-  }).catch(() => {});
+  }).catch(() => { });
 
   return updatedOrder;
 }
@@ -586,10 +580,10 @@ export async function applyPaymentResult(
       email: order.customerEmail,
       orderNumber: order.orderNumber,
       total: Number(order.total),
-    }).catch(() => {});
+    }).catch(() => { });
 
     // Notificar a Ale con detalle completo del pedido para carga manual en GesCom
-    notifyAdminOrderPaid(order.id).catch(() => {});
+    notifyAdminOrderPaid(order.id).catch(() => { });
 
     return updated;
   }
@@ -685,10 +679,10 @@ export async function confirmTransfer(
     email: order.customerEmail,
     orderNumber: order.orderNumber,
     total: Number(order.total),
-  }).catch(() => {});
+  }).catch(() => { });
 
   // Notificar a Ale con detalle completo del pedido para carga manual en GesCom
-  notifyAdminOrderPaid(order.id).catch(() => {});
+  notifyAdminOrderPaid(order.id).catch(() => { });
 
   return mapOrderToDetailDto(updatedOrder, updatedOrder.items, bankAccount);
 }
@@ -849,7 +843,7 @@ export async function updateAdminOrderStatus(
   });
 
   if (newStatus === OrderStatus.PAID && order.status !== OrderStatus.PAID) {
-    notifyAdminOrderPaid(order.id).catch(() => {});
+    notifyAdminOrderPaid(order.id).catch(() => { });
   }
 
   // Notificar al cliente por email cuando el pedido sea despachado (SHIPPED)
@@ -902,7 +896,7 @@ export async function notifyAdminOrderPaid(orderId: string): Promise<void> {
         select: { email: true },
         orderBy: { createdAt: 'asc' },
       });
-      adminEmail = adminUser?.email || 'papesconfort@gmail.com.ar';
+      adminEmail = adminUser?.email || 'papesconfort@gmail.com';
     }
 
     await sendAdminNewPaidOrderNotificationEmail({

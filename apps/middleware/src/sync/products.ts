@@ -11,6 +11,7 @@ interface GescomStockRow extends RowDataPacket {
   AValor: number | string;
   AVenta: number | string;
   ACostof?: number | string | null;
+  Cuti1?: number | string | null;
   AExis: number | string;
   ABarra: string | null;
   AIVA: number | string | null;
@@ -45,7 +46,7 @@ function computeProductHash(
   const subrubroName = cleanGescomText(row.SubrubroName) || '';
   const brandName = cleanGescomText(row.BrandName) || '';
 
-  const dataString = `${row.ACod}|${name}|${row.AValor || ''}|${row.AVenta}|${row.ACostof || ''}|${basePrice}|${listPrice}|${discountPercent}|${productType}|${offerEndDate || ''}|${row.AExis}|${row.ABarra || ''}|${row.ARub || ''}|${row.ASub || ''}|${row.AMar || ''}|${rubroName}|${subrubroName}|${brandName}|${row.ANOVENTA || ''}|${row.ADESACT || ''}|${note}`;
+  const dataString = `${row.ACod}|${name}|${row.AValor || ''}|${row.AVenta}|${row.ACostof || ''}|${row.Cuti1 || ''}|${basePrice}|${listPrice}|${discountPercent}|${productType}|${offerEndDate || ''}|${row.AExis}|${row.ABarra || ''}|${row.ARub || ''}|${row.ASub || ''}|${row.AMar || ''}|${rubroName}|${subrubroName}|${brandName}|${row.ANOVENTA || ''}|${row.ADESACT || ''}|${note}`;
   return crypto.createHash('md5').update(dataString).digest('hex');
 }
 
@@ -70,6 +71,7 @@ export async function syncProductsFromGescom() {
         sa.AValor,
         sa.AVenta, 
         sa.ACostof,
+        sc.CUTI1 AS Cuti1,
         sa.AExis, 
         sa.ABarra, 
         sa.AIVA, 
@@ -86,6 +88,7 @@ export async function syncProductsFromGescom() {
         ss.SDes AS SubrubroName,
         sm.MDes AS BrandName
       FROM Stock_Articulo sa
+      LEFT JOIN Stock_Costos sc ON sa.ACod = sc.CART
       LEFT JOIN Stock_ArtiNota san ON sa.ACod = san.ACod
       LEFT JOIN Ventas_Listas vl ON vl.LCOD = '01'
       LEFT JOIN Stock_Rubros sr ON sa.ARub = sr.RCod
@@ -164,11 +167,15 @@ export async function syncProductsFromGescom() {
         (subrubro && subrubro.toLowerCase().includes('outlet'));
 
       const costof = Number(row.ACostof) || 0;
+      const cuti1 = Number(row.Cuti1) || 0;
       const venta = Number(row.AVenta) || 0;
       const listaLpor = row.ListaLpor !== null && row.ListaLpor !== undefined ? Number(row.ListaLpor) : 25;
 
-      // Todos los artículos (incluyendo Outlet) toman AVenta directo como precio de contado y LPOR para precio de lista
-      let basePrice = venta;
+      // Artículos Outlet: precio de contado = ACostof + CUTI1% (fallback a AVenta si ACostof es 0). Resto: AVenta directo.
+      let basePrice =
+        isOutletRubro && costof > 0
+          ? Math.round(costof * (1 + cuti1 / 100) * 100) / 100
+          : venta;
       const listPrice = Math.round(basePrice * (1 + listaLpor / 100) * 100) / 100;
       let discountPercent = 0;
       let productType: 'NORMAL' | 'OUTLET' | 'OFFER' = isOutletRubro ? 'OUTLET' : 'NORMAL';

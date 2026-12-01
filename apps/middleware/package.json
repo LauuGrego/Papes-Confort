@@ -8,6 +8,7 @@
     "start": "node dist/index.js",
     "start:dev": "tsx src/index.ts",
     "upload-images": "tsx src/scripts/upload-existing-images.ts",
+    "inspect:costos": "tsx src/scripts/inspect-stock-costos.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
