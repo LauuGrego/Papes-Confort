@@ -16,10 +16,14 @@ import {
 } from 'lucide-react';
 import { OrderDetailDto, PaymentResult } from '@papes-confort/shared';
 import { fetchApi, ONLINE_PURCHASES_ENABLED } from '../../../lib/api';
+import { useCartStore } from '../../../stores/cart';
+import { useCheckoutStore } from '../../../stores/checkout';
 
 function ResultadoPedidoContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
+  const clearCart = useCartStore((state) => state.clear);
+  const resetCheckout = useCheckoutStore((state) => state.reset);
 
   const orderNumber = searchParams.get('order') || searchParams.get('orderNumber');
   const method = searchParams.get('method') || 'CARD';
@@ -96,6 +100,14 @@ function ResultadoPedidoContent() {
 
     loadInitial();
   }, [orderNumber, mobbexReturnStatus, isUserCancelledReturn, isExpiredReturn]);
+
+  // Limpiar carrito y borrador de checkout recién cuando el pago con tarjeta fue aprobado
+  useEffect(() => {
+    if (method === 'CARD' && paymentStatusResult === PaymentResult.APPROVED) {
+      clearCart().catch(() => {});
+      resetCheckout();
+    }
+  }, [method, paymentStatusResult, clearCart, resetCheckout]);
 
   // Polling para pagos con TARJETA (Mobbex)
   useEffect(() => {

@@ -28,6 +28,7 @@ import {
   Lock,
   Flame,
   Mail,
+  Building2,
 } from 'lucide-react';
 
 function AdminLayoutInner({ children }: { children: React.ReactNode }) {
@@ -132,6 +133,7 @@ function AdminLayoutInner({ children }: { children: React.ReactNode }) {
   ];
 
   const systemNav = [
+    { href: '/admin/configuracion?tab=bank_accounts', label: 'Cuentas Bancarias', icon: Building2 },
     { href: '/admin/configuracion?tab=general', label: 'WhatsApp y Atención', icon: MessageSquare },
     { href: '/admin/configuracion?tab=security', label: 'Seguridad Admin', icon: Lock },
     { href: '/admin/sync-logs', label: 'Historial de Sincronización', icon: RefreshCw },

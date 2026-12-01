@@ -116,7 +116,20 @@ export interface BankAccountDto {
   bankName: string;
   accountHolder: string;
   isActive: boolean;
+  ordersCount?: number;
+  createdAt?: string;
+  updatedAt?: string;
 }
+
+export interface CreateBankAccountPayload {
+  bankName: string;
+  accountHolder: string;
+  alias: string;
+  cbu: string;
+  isActive?: boolean;
+}
+
+export type UpdateBankAccountPayload = Partial<CreateBankAccountPayload>;
 
 export interface CartDto {
   id: string;

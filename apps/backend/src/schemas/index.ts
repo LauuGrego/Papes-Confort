@@ -125,3 +125,22 @@ export const mobbexWebhookSchema = z
     reference: z.string().optional(),
   })
   .passthrough();
+
+// Cuentas bancarias (ABM Admin)
+export const createBankAccountSchema = z.object({
+  bankName: z.string().trim().min(2, 'El nombre del banco o billetera es obligatorio').max(120),
+  accountHolder: z.string().trim().min(2, 'El titular de la cuenta es obligatorio').max(150),
+  alias: z.string().trim().min(3, 'El alias es obligatorio').max(100),
+  cbu: z
+    .string()
+    .trim()
+    .transform((val) => val.replace(/\s+/g, ''))
+    .refine((val) => /^\d{22}$/.test(val), 'El CBU/CVU debe contener exactamente 22 dígitos numéricos'),
+  isActive: z.boolean().optional(),
+});
+
+export const updateBankAccountSchema = createBankAccountSchema
+  .partial()
+  .refine((val) => Object.keys(val).length > 0, {
+    message: 'Debes enviar al menos un campo para actualizar la cuenta bancaria',
+  });

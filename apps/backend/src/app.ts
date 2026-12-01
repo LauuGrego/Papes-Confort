@@ -26,6 +26,7 @@ import webhooksRouter from './routes/webhooks';
 import adminOrdersRouter from './routes/admin/orders';
 import bankPromotionsRouter from './routes/bankPromotions';
 import adminBankPromotionsRouter from './routes/admin/bankPromotions';
+import adminBankAccountsRouter from './routes/admin/bankAccounts';
 import adminNewsletterRouter from './routes/admin/newsletter';
 import { errorHandler } from './middleware/errorHandler';
 
@@ -104,6 +105,7 @@ app.use('/api/admin/orders', adminOrdersRouter);
 app.use('/api/admin/products', adminProductsRouter);
 app.use('/api/admin/offers', adminOffersRouter);
 app.use('/api/admin/bank-promotions', adminBankPromotionsRouter);
+app.use('/api/admin/bank-accounts', adminBankAccountsRouter);
 app.use('/api/admin/newsletter', adminNewsletterRouter);
 app.use('/api/admin/settings', adminSettingsRouter);
 app.use('/api/admin/sync-logs', adminSyncLogsRouter);
