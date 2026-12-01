@@ -23,6 +23,13 @@ function ResultadoPedidoContent() {
 
   const orderNumber = searchParams.get('order') || searchParams.get('orderNumber');
   const method = searchParams.get('method') || 'CARD';
+  const mobbexReturnStatus = searchParams.get('status');
+  const mobbexReturnType = searchParams.get('type');
+  const mobbexTransactionId = searchParams.get('transactionId');
+
+  const isUserCancelledReturn =
+    mobbexReturnStatus === '0' || mobbexReturnType === 'none' || mobbexTransactionId === '-1';
+  const isExpiredReturn = mobbexReturnStatus === '401';
 
   const [loading, setLoading] = useState(true);
   const [order, setOrder] = useState<OrderDetailDto | null>(null);
@@ -62,6 +69,13 @@ function ResultadoPedidoContent() {
       return;
     }
 
+    const returnCode = mobbexReturnStatus !== null ? Number(mobbexReturnStatus) : null;
+    if (isUserCancelledReturn || isExpiredReturn || (returnCode !== null && returnCode >= 400)) {
+      setPaymentStatusResult(PaymentResult.REJECTED);
+    } else if (returnCode !== null && [200, 201, 300, 301].includes(returnCode)) {
+      setPaymentStatusResult(PaymentResult.APPROVED);
+    }
+
     async function loadInitial() {
       try {
         const res = await fetchApi<OrderDetailDto>(`/api/orders/${orderNumber}`);
@@ -81,7 +95,7 @@ function ResultadoPedidoContent() {
     }
 
     loadInitial();
-  }, [orderNumber]);
+  }, [orderNumber, mobbexReturnStatus, isUserCancelledReturn, isExpiredReturn]);
 
   // Polling para pagos con TARJETA (Mobbex)
   useEffect(() => {
@@ -210,12 +224,32 @@ function ResultadoPedidoContent() {
                 <XCircle className="h-10 w-10" />
               </div>
               <h1 className="text-2xl sm:text-3xl font-black text-slate-900">
-                El pago no pudo procesarse
+                {isUserCancelledReturn
+                  ? 'Operación cancelada'
+                  : isExpiredReturn
+                  ? 'La sesión de pago expiró'
+                  : 'El pago no pudo procesarse'}
               </h1>
               <p className="text-sm text-slate-600 max-w-md mx-auto">
-                La pasarela de pagos rechazó la transacción para el pedido{' '}
-                <strong className="text-slate-900 font-mono">#{orderNumber}</strong>. No se ha realizado
-                ningún cargo a tu tarjeta.
+                {isUserCancelledReturn ? (
+                  <>
+                    Regresaste a la tienda sin completar el pago del pedido{' '}
+                    <strong className="text-slate-900 font-mono">#{orderNumber}</strong>. No se ha realizado
+                    ningún cargo a tu tarjeta.
+                  </>
+                ) : isExpiredReturn ? (
+                  <>
+                    El tiempo límite para abonar el pedido{' '}
+                    <strong className="text-slate-900 font-mono">#{orderNumber}</strong> en la pasarela ha
+                    vencido. No se ha realizado ningún cargo.
+                  </>
+                ) : (
+                  <>
+                    La pasarela de pagos rechazó la transacción para el pedido{' '}
+                    <strong className="text-slate-900 font-mono">#{orderNumber}</strong>. No se ha realizado
+                    ningún cargo a tu tarjeta.
+                  </>
+                )}
               </p>
 
               <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-3">
@@ -242,7 +276,7 @@ function ResultadoPedidoContent() {
                 Verificando pago...
               </h1>
               <p className="text-sm text-slate-600 max-w-md mx-auto">
-                Estamos aguardando la confirmación automática desde la pasarela Mobbex para el pedido{' '}
+                Estamos aguardando la confirmación automática del pago para el pedido{' '}
                 <strong className="text-slate-900 font-mono">#{orderNumber}</strong>. Esta pantalla se
                 actualizará sola en unos segundos.
               </p>
@@ -283,7 +317,7 @@ function ResultadoPedidoContent() {
               <div>
                 <p className="font-bold">Reserva de Stock Activa ({expirationHours} horas hábiles)</p>
                 <p className="mt-0.5 leading-relaxed">
-                  Tus productos permanecerán reservados durante las próximas <strong>{expirationHours} horas hábiles</strong>. Podés transferir las 24 hs en cualquier momento; la corroboración manual del pago por parte de administración se realiza en horario comercial o al abrir el local al día siguiente hábil.
+                  Tus productos permanecerán reservados durante las próximas <strong>{expirationHours} horas hábiles</strong>.
                 </p>
               </div>
             </div>
@@ -366,14 +400,11 @@ function ResultadoPedidoContent() {
 
             {/* Siguientes Pasos */}
             <div className="border-t border-slate-100 pt-4 space-y-2 text-xs text-slate-600">
-              <p className="font-bold text-slate-900">📌 Siguientes pasos:</p>
+              <p className="font-bold text-slate-900">Siguientes pasos:</p>
               <ol className="list-decimal list-inside space-y-1.5 text-slate-600">
                 <li>Realizá la transferencia por el total exacto indicado desde tu banco o billetera virtual.</li>
                 <li>
-                  Podés transferir las 24 hs. La confirmación del pago se efectuará en horario comercial o en la próxima apertura del local.
-                </li>
-                <li>
-                  Ingresá a la sección <strong>Mis Pedidos</strong> para ver el seguimiento de tu compra y subir tu comprobante.
+                  Ingresá a la sección <strong>Mis Pedidos</strong> para ver el seguimiento de tu compra y compartir tu comprobante.
                 </li>
                 <li>
                   Por dudas sobre la entrega o la <strong>garantía oficial</strong> de tus productos, podés comunicarte directamente con nuestro equipo por WhatsApp.

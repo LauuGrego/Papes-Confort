@@ -620,56 +620,109 @@ export interface CreateOrderResponseDto {
 }
 
 // Payload real hacia Mobbex (se arma en el backend)
+export type MobbexWebhooksType = 'all' | 'none' | 'final' | 'intermediateAndFinal';
+
 export interface MobbexCheckoutPayload {
   total: number;
   currency: 'ARS';
-  reference: string;                  // = order.orderNumber
+  reference: string;
   description: string;
   customer: {
     email: string;
     name: string;
-    identification?: string | null;
+    identification?: string;
+    phone?: string;
+    uid?: string;
   };
-  items: Array<{
+  items?: Array<{
     image?: string;
-    name: string;
     description: string;
     quantity: number;
     total: number;
-    unit_price: number;
   }>;
-  options: {
-    card_brand?: {
-      source: string[];
-    };
-  };   // solo tarjetas
-  return_url: string;
-  webhook: string;
-  test: boolean;
-  timeout: number;                    // minutos
-  webhooksType: 'enabled';
+  sources?: string[];
+  options?: Record<string, unknown>;
+  return_url?: string;
+  webhook?: string;
+  test?: boolean;
+  timeout?: number;
+  webhooksType?: MobbexWebhooksType;
 }
 
 // Shape REAL del webhook Mobbex
 export interface MobbexWebhookPayload {
-  type: 'checkout';
-  checkout?: {
-    id: string;
-    reference: string;
+  type?: string;
+  data?: {
+    result?: boolean;
+    payment?: {
+      id?: string;
+      reference?: string;
+      description?: string;
+      total?: number;
+      status?: {
+        code?: string | number;
+        text?: string;
+        message?: string;
+      };
+      source?: {
+        type?: string;
+        name?: string;
+        reference?: string;
+        number?: string;
+        installment?: {
+          description?: string;
+          count?: number;
+          amount?: number;
+        };
+      };
+    };
+    checkout?: {
+      id?: string;
+      uid?: string;
+      reference?: string;
+      total?: number;
+      currency?: string;
+    };
+    status?: {
+      code?: string | number;
+      text?: string;
+      message?: string;
+    };
+    operations?: Array<{
+      type?: string;
+      payment?: {
+        id?: string;
+        reference?: string;
+        status?: {
+          code?: string | number;
+          message?: string;
+        };
+      };
+      card?: {
+        brand?: {
+          name?: string;
+        };
+      };
+    }>;
   };
-  operations: Array<{
-    type: 'payment';
-    payment: {
-      id: string;
-      reference: string;
-      status: {
-        code: number;
-        message: string;
+  checkout?: {
+    id?: string;
+    uid?: string;
+    reference?: string;
+  };
+  operations?: Array<{
+    type?: string;
+    payment?: {
+      id?: string;
+      reference?: string;
+      status?: {
+        code?: string | number;
+        message?: string;
       };
     };
     card?: {
-      brand: {
-        name: string;
+      brand?: {
+        name?: string;
       };
     };
   }>;

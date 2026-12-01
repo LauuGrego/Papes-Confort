@@ -10,6 +10,7 @@ vi.mock('@papes-confort/database', () => ({
     cart: {
       findUnique: vi.fn(),
       create: vi.fn(),
+      update: vi.fn(),
     },
     cartItem: {
       findMany: vi.fn(),
@@ -55,6 +56,22 @@ describe('CartService', () => {
       });
       expect(result).toEqual(mockCart);
     });
+
+    it('debería vaciar ítems residuales y reactivar el carrito si estaba en estado ORDERED', async () => {
+      const orderedCart = { id: 'cart-old', sessionId: 'session-789', status: 'ORDERED' };
+      const reactivatedCart = { id: 'cart-old', sessionId: 'session-789', status: 'ACTIVE' };
+      vi.mocked(prisma.cart.findUnique).mockResolvedValue(orderedCart as any);
+      vi.mocked(prisma.cart.update).mockResolvedValue(reactivatedCart as any);
+
+      const result = await cartService.getOrCreateCart('session-789');
+
+      expect(prisma.cartItem.deleteMany).toHaveBeenCalledWith({ where: { cartId: 'cart-old' } });
+      expect(prisma.cart.update).toHaveBeenCalledWith({
+        where: { id: 'cart-old' },
+        data: { status: 'ACTIVE' },
+      });
+      expect(result).toEqual(reactivatedCart);
+    });
   });
 
   describe('addItem', () => {
@@ -65,7 +82,7 @@ describe('CartService', () => {
     });
 
     it('debería lanzar un error si el producto no existe o está inactivo', async () => {
-      const mockCart = { id: 'cart-1', sessionId: 'session-123' };
+      const mockCart = { id: 'cart-1', sessionId: 'session-123', status: 'ACTIVE' };
       vi.mocked(prisma.cart.findUnique).mockResolvedValue(mockCart as any);
       vi.mocked(prisma.product.findUnique).mockResolvedValue(null);
 
@@ -75,7 +92,7 @@ describe('CartService', () => {
     });
 
     it('debería lanzar un error si no hay stock disponible suficiente', async () => {
-      const mockCart = { id: 'cart-1', sessionId: 'session-123' };
+      const mockCart = { id: 'cart-1', sessionId: 'session-123', status: 'ACTIVE' };
       const mockProduct = {
         id: 'prod-1',
         stock: 3,
@@ -95,7 +112,7 @@ describe('CartService', () => {
     });
 
     it('debería hacer upsert del item en el carrito si hay suficiente stock disponible', async () => {
-      const mockCart = { id: 'cart-1', sessionId: 'session-123' };
+      const mockCart = { id: 'cart-1', sessionId: 'session-123', status: 'ACTIVE' };
       const mockProduct = {
         id: 'prod-1',
         name: 'Papel Higiénico',
@@ -190,7 +207,7 @@ describe('CartService', () => {
     });
 
     it('debería mantener discount y setear isOutlet a true para productos outlet', async () => {
-      const mockCart = { id: 'cart-1', sessionId: 'session-123', customerId: null };
+      const mockCart = { id: 'cart-1', sessionId: 'session-123', customerId: null, status: 'ACTIVE' };
       const mockCartItems = [
         {
           productId: 'prod-outlet',

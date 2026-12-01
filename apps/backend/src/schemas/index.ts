@@ -72,24 +72,56 @@ export const syncImageSchema = z.object({
 // 5. Mobbex Webhook
 export const mobbexWebhookSchema = z
   .object({
+    type: z.string().optional(),
     checkout: z
       .object({
         id: z.string().optional(),
+        uid: z.string().optional(),
         reference: z.string().optional(),
       })
+      .passthrough()
       .optional(),
     data: z
       .object({
-        checkout: z
+        result: z.boolean().optional(),
+        payment: z
           .object({
             id: z.string().optional(),
             reference: z.string().optional(),
+            status: z
+              .object({
+                code: z.union([z.string(), z.number()]).optional(),
+                text: z.string().optional(),
+                message: z.string().optional(),
+              })
+              .passthrough()
+              .optional(),
           })
+          .passthrough()
+          .optional(),
+        checkout: z
+          .object({
+            id: z.string().optional(),
+            uid: z.string().optional(),
+            reference: z.string().optional(),
+          })
+          .passthrough()
+          .optional(),
+        status: z
+          .object({
+            code: z.union([z.string(), z.number()]).optional(),
+            text: z.string().optional(),
+            message: z.string().optional(),
+          })
+          .passthrough()
           .optional(),
         operations: z.array(z.any()).optional(),
       })
+      .passthrough()
       .optional(),
     operations: z.array(z.any()).optional(),
     id: z.string().optional(),
+    uid: z.string().optional(),
+    reference: z.string().optional(),
   })
   .passthrough();

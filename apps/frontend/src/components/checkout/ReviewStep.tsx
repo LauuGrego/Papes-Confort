@@ -148,13 +148,13 @@ export default function ReviewStep({ onBack }: ReviewStepProps) {
           </div>
           <p className="font-bold text-sm text-slate-900">
             {paymentMethod === PaymentMethod.CARD
-              ? 'Tarjeta de Débito / Crédito (Mobbex)'
+              ? 'Tarjeta de Débito / Crédito'
               : 'Transferencia Bancaria'}
           </p>
           <p className="text-xs text-slate-600">
             {paymentMethod === PaymentMethod.CARD
-              ? 'Serás redirigido a la plataforma segura de Mobbex para ingresar tu tarjeta.'
-              : 'Recibirás los datos bancarios y tendrás 72 hs para transferir.'}
+              ? 'Serás redirigido a la plataforma de pago segura para ingresar tu tarjeta.'
+              : 'Recibirás los datos bancarios y tendrás 72 hs hábiles para transferir.'}
           </p>
         </div>
       </div>

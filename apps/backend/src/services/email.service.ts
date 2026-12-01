@@ -464,7 +464,7 @@ export interface AdminOrderNotificationData {
 }
 
 export async function sendAdminNewPaidOrderNotificationEmail(data: AdminOrderNotificationData) {
-  const recipient = data.to || process.env.ADMIN_NOTIFICATION_EMAIL || process.env.ADMIN_EMAIL || 'papesconfort@gmail.com.ar';
+  const recipient = data.to || process.env.ADMIN_NOTIFICATION_EMAIL || process.env.ADMIN_EMAIL || 'papesconfort@gmail.com';
   const formattedTotal = Number(data.total).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const formattedSubtotal = Number(data.subtotal).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const formattedShippingCost = Number(data.shippingCost).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -805,7 +805,7 @@ export async function sendAdminNewCustomerNotificationEmail(data: AdminNewCustom
         select: { email: true },
         orderBy: { createdAt: 'asc' },
       });
-      recipient = adminUser?.email || 'papesconfort@gmail.com.ar';
+      recipient = adminUser?.email || 'papesconfort@gmail.com';
     }
 
     const registrationDate = new Date().toLocaleDateString('es-AR', {

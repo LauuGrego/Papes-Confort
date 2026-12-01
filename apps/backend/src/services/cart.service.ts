@@ -13,6 +13,21 @@ export async function getOrCreateCart(sessionId: string, customerId?: string | n
   });
 
   if (cart) {
+    // Si el carrito de esta sesión ya fue cerrado (ORDERED / ABANDONED), vaciar ítems residuales y reactivarlo limpio
+    if (cart.status !== 'ACTIVE') {
+      await prisma.cartItem.deleteMany({
+        where: { cartId: cart.id },
+      });
+      cart = await prisma.cart.update({
+        where: { id: cart.id },
+        data: {
+          status: 'ACTIVE',
+          ...(customerId ? { customerId } : {}),
+        },
+      });
+      return cart;
+    }
+
     if (customerId && !cart.customerId) {
       cart = await prisma.cart.update({
         where: { id: cart.id },

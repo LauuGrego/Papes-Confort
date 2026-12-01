@@ -4,24 +4,6 @@ import { Order, OrderItem } from '@prisma/client';
 
 const MOBBEX_API = 'https://api.mobbex.com/p';
 
-const cardsOnly = {
-  card_brand: {
-    source: [
-      'cmr',
-      'diners',
-      'master',
-      'naranja',
-      'nevada',
-      'visa',
-      'cabal',
-      'argencard',
-      'tarshop',
-      'mercadopago',
-      'american',
-    ],
-  },
-};
-
 export interface CreateMobbexCheckoutArgs {
   order: Order;
   items: OrderItem[];
@@ -43,41 +25,55 @@ export async function createMobbexCheckout(
   const timeout = timeoutMinutes || env.MOBBEX_TIMEOUT_MINUTES || 15;
 
   const checkoutItems = items.map((item) => ({
-    name: item.productNameSnapshot,
-    description: `SKU: ${item.skuSnapshot} x ${item.quantity}`,
+    description: `${item.productNameSnapshot} (SKU: ${item.skuSnapshot})`,
     quantity: item.quantity,
-    unit_price: Number(item.unitPrice),
-    total: Number(item.total),
+    total: Number(Number(item.total).toFixed(2)),
   }));
 
-  // Si hay costo de envío, agregarlo como ítem de checkout si corresponde
   if (Number(order.shippingCost) > 0) {
     checkoutItems.push({
-      name: 'Costo de Envío',
-      description: 'Envío local a domicilio',
+      description: 'Costo de Envío - Envío local a domicilio',
       quantity: 1,
-      unit_price: Number(order.shippingCost),
-      total: Number(order.shippingCost),
+      total: Number(Number(order.shippingCost).toFixed(2)),
     });
   }
 
+  const cleanIdentification = customerIdentification
+    ? customerIdentification.replace(/\D/g, '')
+    : undefined;
+
+  const isPublicHttpsUrl = (value?: string): boolean => {
+    if (!value) return false;
+    try {
+      const parsed = new URL(value);
+      const isLocal =
+        parsed.hostname === 'localhost' ||
+        parsed.hostname === '127.0.0.1' ||
+        parsed.hostname === '0.0.0.0';
+      return parsed.protocol === 'https:' && !isLocal;
+    } catch {
+      return false;
+    }
+  };
+
   const payload: MobbexCheckoutPayload = {
-    total: Number(order.total),
+    total: Number(Number(order.total).toFixed(2)),
     currency: 'ARS',
     reference: order.orderNumber,
     description: `Pedido ${order.orderNumber} - Papes Confort`,
     customer: {
       email: order.customerEmail,
       name: order.customerName,
-      identification: customerIdentification || null,
+      ...(cleanIdentification ? { identification: cleanIdentification } : {}),
+      ...(order.customerPhone ? { phone: order.customerPhone } : {}),
+      ...(order.customerId ? { uid: order.customerId } : {}),
     },
     items: checkoutItems,
-    options: cardsOnly,
-    return_url: returnUrl,
-    webhook: webhookUrl,
+    ...(isPublicHttpsUrl(returnUrl) ? { return_url: returnUrl } : {}),
+    ...(isPublicHttpsUrl(webhookUrl) ? { webhook: webhookUrl } : {}),
     test: env.MOBBEX_TEST_MODE,
     timeout,
-    webhooksType: 'enabled',
+    webhooksType: 'intermediateAndFinal',
   };
 
   const controller = new AbortController();
@@ -90,6 +86,9 @@ export async function createMobbexCheckout(
         'x-api-key': env.MOBBEX_API_KEY,
         'x-access-token': env.MOBBEX_ACCESS_TOKEN,
         'Content-Type': 'application/json',
+        Accept: 'application/json',
+        'x-lang': 'es',
+        'User-Agent': 'PapesConfort/1.0',
       },
       body: JSON.stringify(payload),
       signal: controller.signal,
@@ -97,10 +96,24 @@ export async function createMobbexCheckout(
 
     clearTimeout(timeoutId);
 
-    const data = await response.json() as any;
+    const rawText = await response.text();
+    let data: any = null;
+    if (rawText) {
+      try {
+        data = JSON.parse(rawText);
+      } catch {
+        data = null;
+      }
+    }
 
     if (!response.ok || !data || data.result === false) {
-      const errorMsg = data?.error || data?.status?.message || data?.message || 'Error desconocido al crear checkout en Mobbex';
+      const errorMsg =
+        data?.error ||
+        data?.status?.message ||
+        data?.message ||
+        (response.status === 403
+          ? 'Acceso denegado por la pasarela (verificá que la entidad esté activa y la aplicación autorizada en Mobbex)'
+          : rawText.slice(0, 200) || 'Error desconocido al crear checkout en Mobbex');
       throw new Error(`Error Mobbex (${response.status}): ${errorMsg}`);
     }
 
@@ -138,6 +151,9 @@ export async function getCheckoutStatus(
       headers: {
         'x-api-key': env.MOBBEX_API_KEY,
         'x-access-token': env.MOBBEX_ACCESS_TOKEN,
+        Accept: 'application/json',
+        'x-lang': 'es',
+        'User-Agent': 'PapesConfort/1.0',
       },
       signal: controller.signal,
     });
@@ -150,9 +166,16 @@ export async function getCheckoutStatus(
       throw new Error(`Error consultando estado en Mobbex (${response.status})`);
     }
 
-    const statusCode = Number(data?.data?.status?.code ?? 0);
-    const approved = statusCode === 200 || statusCode === 201;
-    const reference = data?.data?.checkout?.reference || data?.data?.reference;
+    const statusCode = Number(
+      data?.data?.payment?.status?.code ??
+      data?.data?.status?.code ??
+      0
+    );
+    const approved = [200, 201, 300, 301].includes(statusCode);
+    const reference =
+      data?.data?.checkout?.reference ||
+      data?.data?.payment?.reference ||
+      data?.data?.reference;
 
     return {
       statusCode,
@@ -169,11 +192,12 @@ export async function getCheckoutStatus(
   }
 }
 
-export function mapMobbexStatus(code: number): PaymentResult {
-  if (code === 200 || code === 201) {
+export function mapMobbexStatus(code: number | string): PaymentResult {
+  const numericCode = Number(code);
+  if ([200, 201, 300, 301].includes(numericCode)) {
     return PaymentResult.APPROVED;
   }
-  if (code === 302) {
+  if ([1, 2, 3, 100, 210, 302].includes(numericCode)) {
     return PaymentResult.PENDING;
   }
   return PaymentResult.REJECTED;
@@ -182,11 +206,9 @@ export function mapMobbexStatus(code: number): PaymentResult {
 export async function validateWebhook(checkoutId: string, reference: string): Promise<boolean> {
   try {
     const status = await getCheckoutStatus(checkoutId);
-    // Si viene reference en el status de Mobbex, debe coincidir con la orden
     if (status.reference && status.reference !== reference) {
       return false;
     }
-    // Si respondió status code válido
     return status.statusCode > 0;
   } catch (error) {
     console.error(`[Mobbex] Error validando webhook para checkoutId ${checkoutId}:`, error);
