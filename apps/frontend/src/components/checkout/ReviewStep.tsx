@@ -78,16 +78,14 @@ export default function ReviewStep({ onBack }: ReviewStepProps) {
 
       const orderData = res.data;
 
-      // Limpiar carrito local
-      await clearCart().catch(() => {});
-      reset();
-
       // Redirigir según el método de pago
       if (orderData.paymentUrl) {
-        // Mobbex checkout redirection
+        // Pago con tarjeta: NO vaciar el carrito aún; se limpia recién al aprobarse el pago
         window.location.href = orderData.paymentUrl;
       } else {
-        // Transferencia bancaria -> resultado de pedido
+        // Transferencia bancaria -> vaciar carrito local y mostrar resultado de pedido
+        await clearCart().catch(() => {});
+        reset();
         router.push(
           `/pedido/resultado?order=${encodeURIComponent(orderData.order.orderNumber)}&method=TRANSFER`
         );

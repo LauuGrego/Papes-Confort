@@ -52,8 +52,7 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
 router.get('/meta/bank-accounts', async (_req: Request, res: Response, next: NextFunction) => {
   try {
     const accounts = await prisma.bankAccount.findMany({
-      where: { isActive: true },
-      orderBy: { bankName: 'asc' },
+      orderBy: [{ isActive: 'desc' }, { bankName: 'asc' }],
     });
     res.json({
       success: true,

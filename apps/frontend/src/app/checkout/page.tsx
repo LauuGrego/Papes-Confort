@@ -15,24 +15,25 @@ import {
   ShieldCheck,
   ShoppingBag,
 } from 'lucide-react';
-import { CheckoutStep } from '@papes-confort/shared';
+import { CheckoutStep, CustomerDto } from '@papes-confort/shared';
 import { useAuthStore } from '../../stores/auth';
 import { useCartStore } from '../../stores/cart';
 import { useCheckoutStore } from '../../stores/checkout';
-import { ONLINE_PURCHASES_ENABLED } from '../../lib/api';
+import { fetchApi, ONLINE_PURCHASES_ENABLED } from '../../lib/api';
 import ShippingStep from '../../components/checkout/ShippingStep';
 import PaymentStep from '../../components/checkout/PaymentStep';
 import ReviewStep from '../../components/checkout/ReviewStep';
 
 export default function CheckoutPage() {
   const router = useRouter();
-  const { isAuthenticated, hasHydrated } = useAuthStore();
+  const { isAuthenticated, hasHydrated, setCustomer, clearAuth } = useAuthStore();
   const { items, subtotal, totalItems, isLoading: cartLoading, load: loadCart } = useCartStore();
   const { step, setStep } = useCheckoutStore();
 
   const [completedSteps, setCompletedSteps] = useState<Set<CheckoutStep>>(new Set());
+  const [sessionVerified, setSessionVerified] = useState(false);
 
-  // 1. Guard de Autenticación y Compra Online Habilitada
+  // Guard de Autenticación real contra backend y Compra Online Habilitada
   useEffect(() => {
     if (!ONLINE_PURCHASES_ENABLED) {
       router.replace('/carrito');
@@ -42,11 +43,35 @@ export default function CheckoutPage() {
     if (!hasHydrated) return;
 
     if (!isAuthenticated) {
+      setSessionVerified(false);
       router.replace('/ingresar?redirect=/checkout');
-    } else {
+      return;
+    }
+
+    let cancelled = false;
+
+    async function verifySessionAndLoadCart() {
+      const res = await fetchApi<CustomerDto>('/api/customer/account');
+      if (cancelled) return;
+
+      if (!res.success || !res.data) {
+        clearAuth();
+        setSessionVerified(false);
+        router.replace('/ingresar?redirect=/checkout');
+        return;
+      }
+
+      setCustomer(res.data);
+      setSessionVerified(true);
       loadCart();
     }
-  }, [hasHydrated, isAuthenticated, router, loadCart]);
+
+    verifySessionAndLoadCart();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [hasHydrated, isAuthenticated, router, loadCart, setCustomer, clearAuth]);
 
   if (!ONLINE_PURCHASES_ENABLED) {
     return (
@@ -57,8 +82,8 @@ export default function CheckoutPage() {
     );
   }
 
-  // Si está hidratando o cargando auth
-  if (!hasHydrated || (!isAuthenticated && hasHydrated)) {
+  // Si está hidratando o verificando sesión real contra el backend
+  if (!hasHydrated || !isAuthenticated || !sessionVerified) {
     return (
       <main className="min-h-[70vh] flex flex-col items-center justify-center p-6">
         <div className="h-10 w-10 animate-spin rounded-full border-4 border-slate-200 border-t-brand-red mb-4"></div>

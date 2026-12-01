@@ -342,14 +342,17 @@ export async function createOrderFromCart(
         where: { orderId: order.id },
       });
 
-      // d. Vaciar ítems y marcar carrito como ORDERED
-      await tx.cartItem.deleteMany({
-        where: { cartId: cart.id },
-      });
-      await tx.cart.update({
-        where: { id: cart.id },
-        data: { status: 'ORDERED' },
-      });
+      // d. Si es TRANSFER, vaciar ítems y marcar carrito como ORDERED de inmediato.
+      // Si es CARD, conservar el carrito intacto hasta que se apruebe el pago (así si se declina o cancela, no pierde sus productos).
+      if (payload.paymentMethod === 'TRANSFER') {
+        await tx.cartItem.deleteMany({
+          where: { cartId: cart.id },
+        });
+        await tx.cart.update({
+          where: { id: cart.id },
+          data: { status: 'ORDERED' },
+        });
+      }
 
       return { order, orderItems };
     });
@@ -575,6 +578,21 @@ export async function applyPaymentResult(
       },
     });
 
+    // Vaciar el carrito activo del cliente recién cuando el pago quedó confirmado
+    if (order.customerId) {
+      const activeCarts = await prisma.cart.findMany({
+        where: { customerId: order.customerId, status: 'ACTIVE' },
+        select: { id: true },
+      });
+      if (activeCarts.length > 0) {
+        const cartIds = activeCarts.map((c) => c.id);
+        await prisma.cartItem.deleteMany({ where: { cartId: { in: cartIds } } }).catch(() => {});
+        await prisma.cart
+          .updateMany({ where: { id: { in: cartIds } }, data: { status: 'ORDERED' } })
+          .catch(() => {});
+      }
+    }
+
     sendCustomerPaymentApprovedEmail({
       name: order.customerName,
       email: order.customerEmail,
@@ -621,12 +639,12 @@ export async function confirmTransfer(
   adminId: string,
   bankAccountId: string
 ): Promise<OrderDetailDto> {
-  const bankAccount = await prisma.bankAccount.findFirst({
-    where: { id: bankAccountId, isActive: true },
+  const bankAccount = await prisma.bankAccount.findUnique({
+    where: { id: bankAccountId },
   });
 
   if (!bankAccount) {
-    const err: any = new Error('La cuenta bancaria seleccionada no es válida o está inactiva.');
+    const err: any = new Error('La cuenta bancaria seleccionada no existe.');
     err.statusCode = 400;
     throw err;
   }

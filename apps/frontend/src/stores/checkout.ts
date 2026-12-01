@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { persist, createJSONStorage } from 'zustand/middleware';
 import { CheckoutStep, PaymentMethod, ShippingType } from '@papes-confort/shared';
 
 export interface ShippingState {
@@ -29,18 +30,30 @@ const initialShipping: ShippingState = {
   notes: '',
 };
 
-export const useCheckoutStore = create<CheckoutState>((set) => ({
-  step: CheckoutStep.SHIPPING,
-  paymentMethod: PaymentMethod.TRANSFER,
-  shipping: initialShipping,
-  setStep: (step) => set({ step }),
-  setPaymentMethod: (paymentMethod) => set({ paymentMethod }),
-  setShipping: (shipping) =>
-    set((state) => ({ shipping: { ...state.shipping, ...shipping } })),
-  reset: () =>
-    set({
+export const useCheckoutStore = create<CheckoutState>()(
+  persist(
+    (set) => ({
       step: CheckoutStep.SHIPPING,
       paymentMethod: PaymentMethod.TRANSFER,
       shipping: initialShipping,
+      setStep: (step) => set({ step }),
+      setPaymentMethod: (paymentMethod) => set({ paymentMethod }),
+      setShipping: (shipping) =>
+        set((state) => ({ shipping: { ...state.shipping, ...shipping } })),
+      reset: () =>
+        set({
+          step: CheckoutStep.SHIPPING,
+          paymentMethod: PaymentMethod.TRANSFER,
+          shipping: initialShipping,
+        }),
     }),
-}));
+    {
+      name: 'papes-confort-checkout-draft',
+      storage: createJSONStorage(() => sessionStorage),
+      partialize: (state) => ({
+        paymentMethod: state.paymentMethod,
+        shipping: state.shipping,
+      }),
+    }
+  )
+);

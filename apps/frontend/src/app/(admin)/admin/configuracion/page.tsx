@@ -33,6 +33,7 @@ import AdminWeeklyOfferConfig from '../../../../components/admin/AdminWeeklyOffe
 import AdminOutletConfig from '../../../../components/admin/AdminOutletConfig';
 import AdminTrustBarConfig from '../../../../components/admin/AdminTrustBarConfig';
 import AdminAboutConfig from '../../../../components/admin/AdminAboutConfig';
+import AdminBankAccountsConfig from '../../../../components/admin/AdminBankAccountsConfig';
 import {
   HomeFlyerDto,
   PaymentFeatureCardDto,
@@ -109,6 +110,7 @@ function AdminConfiguracionContent() {
     | 'trust_bar'
     | 'about'
     | 'payment_cards'
+    | 'bank_accounts'
     | 'general'
     | 'security';
   const paramTab = searchParams.get('tab') as TabType;
@@ -913,7 +915,9 @@ function AdminConfiguracionContent() {
       {/* Encabezado Dinámico de Sección */}
       <div>
         <h1 className="font-display text-3xl font-extrabold text-brand-black tracking-tight">
-          {activeTab === 'general'
+          {activeTab === 'bank_accounts'
+            ? 'Cuentas Bancarias para Transferencias'
+            : activeTab === 'general'
             ? 'WhatsApp y Atención Comercial'
             : activeTab === 'security'
             ? 'Seguridad y Accesos Admin'
@@ -934,7 +938,9 @@ function AdminConfiguracionContent() {
             : 'Portada Principal (Inicio)'}
         </h1>
         <p className="text-sm text-slate-400 mt-1">
-          {activeTab === 'general'
+          {activeTab === 'bank_accounts'
+            ? 'Administrá tus cuentas bancarias y elegí cuál se muestra automáticamente a los clientes que abonan por transferencia.'
+            : activeTab === 'general'
             ? 'Configura el número oficial de WhatsApp y los días y horarios de atención al cliente de la tienda.'
             : activeTab === 'security'
             ? 'Administra la contraseña y el correo de notificaciones del administrador.'
@@ -1840,6 +1846,9 @@ function AdminConfiguracionContent() {
           )}
         </div>
       )}
+
+      {/* TAB: Cuentas Bancarias */}
+      {activeTab === 'bank_accounts' && <AdminBankAccountsConfig />}
 
       {/* TAB 3: WhatsApp y Atención Comercial / Horarios */}
       {activeTab === 'general' && (
