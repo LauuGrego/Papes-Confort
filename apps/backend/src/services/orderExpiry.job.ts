@@ -23,7 +23,11 @@ export async function checkExpiredOrders(): Promise<number> {
     const expiredOrders = await prisma.order.findMany({
       where: {
         status: {
-          in: [OrderStatus.PENDING_GATEWAY, OrderStatus.PENDING_CONFIRMATION],
+          in: [
+            OrderStatus.PENDING_GATEWAY,
+            OrderStatus.PENDING_CONFIRMATION,
+            OrderStatus.PENDING_PAYMENT,
+          ],
         },
         gatewayExpiresAt: {
           lte: now,
@@ -45,7 +49,7 @@ export async function checkExpiredOrders(): Promise<number> {
         try {
           const reason =
             order.paymentMethod === 'CARD'
-              ? 'Expiración automática por límite de tiempo en pasarela de pago'
+              ? 'Expiración automática por límite de tiempo para completar el pago'
               : 'Expiración automática por cumplirse el plazo límite de transferencia bancaria (72 hs hábiles)';
 
           await restoreStockAndCancel(order.id, reason);

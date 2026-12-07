@@ -13,6 +13,7 @@ import {
   Sparkles,
   Building2,
   Tag,
+  X,
 } from 'lucide-react';
 import {
   BankPromotionDto,
@@ -303,12 +304,12 @@ export default function AdminPromocionesPage() {
           />
         </div>
 
-        <div className="flex items-center gap-2 w-full md:w-auto overflow-x-auto pb-1 md:pb-0">
+        <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
           <span className="text-xs font-bold text-slate-400 shrink-0">Filtrar día:</span>
           <select
             value={selectedDayFilter}
             onChange={(e) => setSelectedDayFilter(e.target.value)}
-            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-red/20 cursor-pointer"
+            className="flex-1 sm:flex-none rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-red/20 cursor-pointer"
           >
             <option value="all">Todos los días</option>
             <option value="everyday">Todos los días (Vigencia continua)</option>
@@ -343,120 +344,224 @@ export default function AdminPromocionesPage() {
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-slate-100 bg-slate-50/70 text-[11px] font-black uppercase tracking-wider text-slate-400">
-                  <th className="py-3.5 px-5">Promoción & Banco</th>
-                  <th className="py-3.5 px-4">Día Activo</th>
-                  <th className="py-3.5 px-4">Descuento & Tope</th>
-                  <th className="py-3.5 px-4">Financiación</th>
-                  <th className="py-3.5 px-4">Vigencia</th>
-                  <th className="py-3.5 px-4 text-center">Estado</th>
-                  <th className="py-3.5 px-5 text-right">Acciones</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-xs">
-                {filteredPromotions.map((p) => {
-                  const dayLabel = p.dayOfWeek !== null ? DAY_OF_WEEK_NAMES[p.dayOfWeek] : 'Todos los días';
-                  const isSpecialInstallment = p.installmentsTotal !== p.installmentsPaid;
+          <>
+            {/* Vista Mobile y Tablet en Cards */}
+            <div className="lg:hidden divide-y divide-slate-100">
+              {filteredPromotions.map((p) => {
+                const dayLabel = p.dayOfWeek !== null ? DAY_OF_WEEK_NAMES[p.dayOfWeek] : 'Todos los días';
+                const isSpecialInstallment = p.installmentsTotal !== p.installmentsPaid;
 
-                  return (
-                    <tr key={p.id} className="hover:bg-slate-50/60 transition-colors">
-                      <td className="py-4 px-5">
-                        <div className="space-y-0.5">
-                          <p className="font-extrabold text-slate-900 text-sm">{p.name}</p>
-                          <div className="flex items-center gap-1.5 text-slate-500 text-[11px]">
-                            <Building2 className="h-3 w-3 text-slate-400" />
-                            <span className="font-semibold text-slate-700">{p.bankName}</span>
-                            <span>·</span>
-                            <span>{p.cardType}</span>
-                          </div>
+                return (
+                  <article key={p.id} className="p-4 space-y-3 bg-white">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 space-y-0.5">
+                        <p className="font-extrabold text-slate-900 text-sm leading-snug">{p.name}</p>
+                        <div className="flex flex-wrap items-center gap-1.5 text-slate-500 text-xs">
+                          <Building2 className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                          <span className="font-semibold text-slate-700">{p.bankName}</span>
+                          <span>·</span>
+                          <span>{p.cardType}</span>
                         </div>
-                      </td>
+                      </div>
 
-                      <td className="py-4 px-4">
-                        <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                      <button
+                        type="button"
+                        onClick={() => handleToggleActive(p.id)}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold transition-all shrink-0 cursor-pointer ${
+                          p.isActive
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                            : 'bg-slate-100 text-slate-500 border border-slate-200'
+                        }`}
+                      >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${p.isActive ? 'bg-emerald-500' : 'bg-slate-400'}`}
+                        />
+                        <span>{p.isActive ? 'Activa' : 'Inactiva'}</span>
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2.5 rounded-2xl bg-slate-50 border border-slate-100 p-3 text-xs">
+                      <div>
+                        <span className="text-[10px] font-bold uppercase text-slate-400 block">Descuento</span>
+                        <span className="font-black text-brand-red text-sm">{p.discountPercent}% OFF</span>
+                        {p.maxReimbursement > 0 && (
+                          <p className="text-[10px] text-slate-500">
+                            Tope: ${p.maxReimbursement.toLocaleString('es-AR')}
+                          </p>
+                        )}
+                      </div>
+
+                      <div>
+                        <span className="text-[10px] font-bold uppercase text-slate-400 block">Día activo</span>
+                        <span className="inline-flex items-center mt-0.5 px-2 py-0.5 rounded-full text-[11px] font-bold bg-white text-slate-700 border border-slate-200">
                           {dayLabel}
                         </span>
-                      </td>
+                      </div>
 
-                      <td className="py-4 px-4">
-                        <div className="space-y-0.5">
-                          <span className="font-black text-brand-red text-sm">
-                            {p.discountPercent}% OFF
-                          </span>
-                          {p.maxReimbursement > 0 && (
-                            <p className="text-[10px] text-slate-400 font-medium">
-                              Tope: ${p.maxReimbursement.toLocaleString('es-AR')}
-                            </p>
+                      <div className="col-span-2 pt-2 border-t border-slate-200/70 space-y-1">
+                        <div>
+                          <span className="text-[10px] font-bold uppercase text-slate-400 block">Financiación</span>
+                          {isSpecialInstallment ? (
+                            <span className="inline-flex items-center gap-1 mt-0.5 font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full text-[11px]">
+                              <Sparkles className="h-3 w-3 text-amber-600 shrink-0" />
+                              <span>
+                                {p.installmentsTotal} cuotas (pagás {p.installmentsPaid})
+                              </span>
+                            </span>
+                          ) : p.installmentsTotal > 1 ? (
+                            <span className="font-bold text-slate-800">
+                              Hasta {p.installmentsTotal} cuotas sin interés
+                            </span>
+                          ) : (
+                            <span className="text-slate-500">1 pago</span>
                           )}
                         </div>
-                      </td>
+                        <p className="text-[11px] text-slate-500">
+                          Vigencia: del {new Date(p.validFrom).toLocaleDateString('es-AR')} al{' '}
+                          {new Date(p.validUntil).toLocaleDateString('es-AR')}
+                        </p>
+                      </div>
+                    </div>
 
-                      <td className="py-4 px-4">
-                        {isSpecialInstallment ? (
-                          <span className="inline-flex items-center gap-1 font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-full text-[11px]">
-                            <Sparkles className="h-3 w-3 text-amber-600" />
-                            <span>{p.installmentsTotal} cuotas (pagás {p.installmentsPaid})</span>
+                    <div className="flex items-center justify-end gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(p)}
+                        className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-bold cursor-pointer"
+                      >
+                        <Edit2 className="h-3.5 w-3.5" />
+                        <span>Editar</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(p.id, p.name)}
+                        className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-bold cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        <span>Eliminar</span>
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+
+            {/* Vista Desktop en Tabla */}
+            <div className="hidden lg:block">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-100 bg-slate-50/70 text-[11px] font-black uppercase tracking-wider text-slate-400">
+                    <th className="py-3.5 px-5">Promoción & Banco</th>
+                    <th className="py-3.5 px-4">Día Activo</th>
+                    <th className="py-3.5 px-4">Descuento & Tope</th>
+                    <th className="py-3.5 px-4">Financiación</th>
+                    <th className="py-3.5 px-4">Vigencia</th>
+                    <th className="py-3.5 px-4 text-center">Estado</th>
+                    <th className="py-3.5 px-5 text-right">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-xs">
+                  {filteredPromotions.map((p) => {
+                    const dayLabel = p.dayOfWeek !== null ? DAY_OF_WEEK_NAMES[p.dayOfWeek] : 'Todos los días';
+                    const isSpecialInstallment = p.installmentsTotal !== p.installmentsPaid;
+
+                    return (
+                      <tr key={p.id} className="hover:bg-slate-50/60 transition-colors">
+                        <td className="py-4 px-5">
+                          <div className="space-y-0.5">
+                            <p className="font-extrabold text-slate-900 text-sm">{p.name}</p>
+                            <div className="flex items-center gap-1.5 text-slate-500 text-[11px]">
+                              <Building2 className="h-3 w-3 text-slate-400" />
+                              <span className="font-semibold text-slate-700">{p.bankName}</span>
+                              <span>·</span>
+                              <span>{p.cardType}</span>
+                            </div>
+                          </div>
+                        </td>
+
+                        <td className="py-4 px-4">
+                          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                            {dayLabel}
                           </span>
-                        ) : p.installmentsTotal > 1 ? (
-                          <span className="font-bold text-slate-800">
-                            Hasta {p.installmentsTotal} cuotas sin interés
-                          </span>
-                        ) : (
-                          <span className="text-slate-400 text-[11px]">1 pago</span>
-                        )}
-                      </td>
+                        </td>
 
-                      <td className="py-4 px-4 text-slate-500 text-[11px]">
-                        <div className="space-y-0.5">
-                          <span>Del {new Date(p.validFrom).toLocaleDateString('es-AR')}</span>
-                          <p className="text-slate-400">al {new Date(p.validUntil).toLocaleDateString('es-AR')}</p>
-                        </div>
-                      </td>
+                        <td className="py-4 px-4">
+                          <div className="space-y-0.5">
+                            <span className="font-black text-brand-red text-sm">
+                              {p.discountPercent}% OFF
+                            </span>
+                            {p.maxReimbursement > 0 && (
+                              <p className="text-[10px] text-slate-400 font-medium">
+                                Tope: ${p.maxReimbursement.toLocaleString('es-AR')}
+                              </p>
+                            )}
+                          </div>
+                        </td>
 
-                      <td className="py-4 px-4 text-center">
-                        <button
-                          type="button"
-                          onClick={() => handleToggleActive(p.id)}
-                          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold transition-all cursor-pointer ${
-                            p.isActive
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
-                              : 'bg-slate-100 text-slate-500 border border-slate-200 hover:bg-slate-200'
-                          }`}
-                        >
-                          <span className={`h-1.5 w-1.5 rounded-full ${p.isActive ? 'bg-emerald-500' : 'bg-slate-400'}`} />
-                          <span>{p.isActive ? 'Activa' : 'Inactiva'}</span>
-                        </button>
-                      </td>
+                        <td className="py-4 px-4">
+                          {isSpecialInstallment ? (
+                            <span className="inline-flex items-center gap-1 font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-full text-[11px]">
+                              <Sparkles className="h-3 w-3 text-amber-600" />
+                              <span>{p.installmentsTotal} cuotas (pagás {p.installmentsPaid})</span>
+                            </span>
+                          ) : p.installmentsTotal > 1 ? (
+                            <span className="font-bold text-slate-800">
+                              Hasta {p.installmentsTotal} cuotas sin interés
+                            </span>
+                          ) : (
+                            <span className="text-slate-400 text-[11px]">1 pago</span>
+                          )}
+                        </td>
 
-                      <td className="py-4 px-5 text-right">
-                        <div className="flex items-center justify-end gap-2">
+                        <td className="py-4 px-4 text-slate-500 text-[11px]">
+                          <div className="space-y-0.5">
+                            <span>Del {new Date(p.validFrom).toLocaleDateString('es-AR')}</span>
+                            <p className="text-slate-400">al {new Date(p.validUntil).toLocaleDateString('es-AR')}</p>
+                          </div>
+                        </td>
+
+                        <td className="py-4 px-4 text-center">
                           <button
                             type="button"
-                            onClick={() => openEditModal(p)}
-                            className="p-1.5 rounded-xl border border-slate-200 text-slate-600 hover:text-brand-navy hover:bg-slate-50 transition-colors cursor-pointer"
-                            title="Editar promoción"
+                            onClick={() => handleToggleActive(p.id)}
+                            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold transition-all cursor-pointer ${
+                              p.isActive
+                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
+                                : 'bg-slate-100 text-slate-500 border border-slate-200 hover:bg-slate-200'
+                            }`}
                           >
-                            <Edit2 className="h-4 w-4" />
+                            <span className={`h-1.5 w-1.5 rounded-full ${p.isActive ? 'bg-emerald-500' : 'bg-slate-400'}`} />
+                            <span>{p.isActive ? 'Activa' : 'Inactiva'}</span>
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDelete(p.id, p.name)}
-                            className="p-1.5 rounded-xl border border-rose-100 text-rose-500 hover:bg-rose-50 transition-colors cursor-pointer"
-                            title="Eliminar promoción"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                        </td>
+
+                        <td className="py-4 px-5 text-right">
+                          <div className="flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(p)}
+                              className="p-1.5 rounded-xl border border-slate-200 text-slate-600 hover:text-brand-navy hover:bg-slate-50 transition-colors cursor-pointer"
+                              title="Editar promoción"
+                            >
+                              <Edit2 className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDelete(p.id, p.name)}
+                              className="p-1.5 rounded-xl border border-rose-100 text-rose-500 hover:bg-rose-50 transition-colors cursor-pointer"
+                              title="Eliminar promoción"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
 
@@ -476,9 +581,10 @@ export default function AdminPromocionesPage() {
               <button
                 type="button"
                 onClick={() => setIsModalOpen(false)}
+                aria-label="Cerrar modal"
                 className="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
               >
-                ✕
+                <X className="h-5 w-5" />
               </button>
             </div>
 

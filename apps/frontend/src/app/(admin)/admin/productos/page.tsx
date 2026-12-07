@@ -171,8 +171,8 @@ export default function AdminProductosPage() {
       ) : productsData && productsData.items.length > 0 ? (
         <>
           {/* Vista Desktop (Tabla) */}
-          <div className="hidden md:block bg-white rounded-3xl border border-slate-100 shadow-[0_5px_20px_rgba(0,0,0,0.01)] overflow-hidden">
-            <div className="overflow-x-auto">
+          <div className="hidden lg:block bg-white rounded-3xl border border-slate-100 shadow-[0_5px_20px_rgba(0,0,0,0.01)] overflow-hidden">
+            <div>
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="bg-slate-50 text-slate-400 uppercase tracking-wider font-bold text-[10px] border-b border-slate-100">
@@ -230,8 +230,8 @@ export default function AdminProductosPage() {
             />
           </div>
 
-          {/* Vista Mobile (Tarjetas) */}
-          <div className="md:hidden space-y-4">
+          {/* Vista Mobile y Tablet (Tarjetas) */}
+          <div className="lg:hidden space-y-4">
             <div className="grid grid-cols-1 gap-4">
               {productsData.items.map((prod) => (
                 <div key={prod.id} className="bg-white rounded-2xl border border-slate-100 p-5 shadow-[0_5px_15px_rgba(0,0,0,0.01)] space-y-4">

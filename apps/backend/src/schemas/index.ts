@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { PaymentMethod, ShippingType } from '@papes-confort/shared';
+import { OrderStatus, PaymentMethod, ShippingType } from '@papes-confort/shared';
 
 // 1. Order Creation
 export const createOrderSchema = z.object({
@@ -143,4 +143,37 @@ export const updateBankAccountSchema = createBankAccountSchema
   .partial()
   .refine((val) => Object.keys(val).length > 0, {
     message: 'Debes enviar al menos un campo para actualizar la cuenta bancaria',
+  });
+
+// Gestión de órdenes (Admin)
+export const updateAdminOrderStatusSchema = z.object({
+  status: z.enum(
+    [
+      OrderStatus.PENDING_GATEWAY,
+      OrderStatus.PENDING_PAYMENT,
+      OrderStatus.PENDING_CONFIRMATION,
+      OrderStatus.PAID,
+      OrderStatus.PACKED,
+      OrderStatus.SHIPPED,
+      OrderStatus.DELIVERED,
+      OrderStatus.CANCELLED,
+    ],
+    { message: 'Estado de orden inválido.' }
+  ),
+  reason: z.string().trim().max(500).optional(),
+});
+
+export const updateAdminOrderSchema = z
+  .object({
+    shippingType: z
+      .enum([ShippingType.LOCAL_FREE, ShippingType.LOCAL_PAID, ShippingType.REMOTE])
+      .optional(),
+    shippingAddress: z.string().trim().min(1, 'La dirección no puede estar vacía').max(250).optional(),
+    shippingCity: z.string().trim().min(1, 'La ciudad no puede estar vacía').max(120).optional(),
+    shippingPostalCode: z.string().trim().min(1, 'El código postal no puede estar vacío').max(20).optional(),
+    customerPhone: z.string().trim().max(50).optional(),
+    notes: z.string().trim().max(1000).nullable().optional(),
+  })
+  .refine((val) => Object.keys(val).length > 0, {
+    message: 'Debes enviar al menos un campo para actualizar el pedido.',
   });

@@ -93,7 +93,7 @@ router.get('/:orderNumber/status', async (req: Request, res: Response, next: Nex
     const order = await getOrderForCustomer(orderNumber, user.id, user.email);
 
     let paymentResult: PaymentResult;
-    if (order.status === 'PAID') {
+    if (['PAID', 'PACKED', 'SHIPPED', 'DELIVERED'].includes(order.status)) {
       paymentResult = PaymentResult.APPROVED;
     } else if (order.status === 'CANCELLED') {
       paymentResult = PaymentResult.REJECTED;

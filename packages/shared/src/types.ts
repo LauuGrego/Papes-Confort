@@ -191,11 +191,21 @@ export interface OrderItemDetailDto extends OrderItemDto {
   imageUrl?: string | null;
 }
 
+export interface CustomerBillingDto {
+  cuilCuit: string | null;
+  address: string | null;
+  city: string | null;
+  province: string | null;
+  postalCode: string | null;
+}
+
 export interface OrderDetailDto extends OrderDto {
   gatewayCheckoutId: string | null;
   installmentsCount: number | null;
   paymentStatus: string | null;
   bankAccount?: BankAccountDto | null;
+  customerCuilCuit?: string | null;
+  customerBilling?: CustomerBillingDto | null;
   items: OrderItemDetailDto[];
 }
 
@@ -752,6 +762,15 @@ export interface AdminOrderFilters {
 
 export interface ConfirmTransferPayload {
   bankAccountId: string;
+}
+
+export interface UpdateAdminOrderPayload {
+  shippingType?: ShippingType;
+  shippingAddress?: string;
+  shippingCity?: string;
+  shippingPostalCode?: string;
+  customerPhone?: string;
+  notes?: string | null;
 }
 
 export interface BankPromotionDto {

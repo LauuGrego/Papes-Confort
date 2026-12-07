@@ -217,20 +217,20 @@ export default function MisDatosPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                Correo Electrónico
-              </label>
-              <div className="relative">
-                <input
-                  type="email"
-                  disabled
-                  value={email}
-                  className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 bg-slate-100/70 text-xs font-medium text-slate-500 cursor-not-allowed"
-                />
-                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400 uppercase">
-                  No editable aquí
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                  Correo Electrónico
+                </label>
+                <span className="text-[10px] font-bold text-slate-400 uppercase shrink-0">
+                  Editable en Seguridad
                 </span>
               </div>
+              <input
+                type="email"
+                disabled
+                value={email}
+                className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 bg-slate-100/70 text-xs font-medium text-slate-500 cursor-not-allowed"
+              />
             </div>
 
             <div>
@@ -389,7 +389,7 @@ export default function MisDatosPage() {
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center justify-center gap-2 h-11 px-8 rounded-full bg-brand-red text-xs font-bold text-white shadow-lg shadow-brand-red/20 hover:bg-brand-red-dark hover:scale-[1.01] active:scale-[0.99] transition-all disabled:opacity-60 cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 h-11 px-8 rounded-full bg-brand-red text-xs font-bold text-white shadow-lg shadow-brand-red/20 hover:bg-brand-red-dark hover:scale-[1.01] active:scale-[0.99] transition-all disabled:opacity-60 cursor-pointer"
           >
             {saving ? (
               <>
