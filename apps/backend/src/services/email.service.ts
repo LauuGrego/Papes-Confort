@@ -785,6 +785,276 @@ export async function sendCustomerOrderShippedEmail(data: CustomerOrderShippedDa
   }
 }
 
+export interface CustomerOrderUpdatedData {
+  name: string;
+  email: string;
+  orderNumber: string;
+  status: string;
+  statusChanged?: boolean;
+  changes?: Array<{ label: string; value: string }>;
+  shippingType: string;
+  shippingAddress: string;
+  shippingCity: string;
+  shippingPostalCode: string;
+  customerPhone?: string | null;
+  notes?: string | null;
+}
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+const ORDER_STATUS_EMAIL_META: Record<
+  string,
+  { badge: string; title: string; subtitle: string; bg: string; border: string; badgeBg: string; titleColor: string }
+> = {
+  PENDING_CONFIRMATION: {
+    badge: 'Pendiente de Transferencia',
+    title: 'Actualización de tu pedido',
+    subtitle: 'Tu pedido se encuentra pendiente de confirmación de transferencia bancaria.',
+    bg: '#fffbeb',
+    border: '#fde68a',
+    badgeBg: '#d97706',
+    titleColor: '#92400e',
+  },
+  PENDING_GATEWAY: {
+    badge: 'Esperando Pago',
+    title: 'Actualización de tu pedido',
+    subtitle: 'Tu pedido se encuentra esperando confirmación de pago.',
+    bg: '#f8fafc',
+    border: '#cbd5e1',
+    badgeBg: '#475569',
+    titleColor: '#1e293b',
+  },
+  PENDING_PAYMENT: {
+    badge: 'Esperando Pago',
+    title: 'Actualización de tu pedido',
+    subtitle: 'Tu pedido se encuentra aguardando acreditación del pago.',
+    bg: '#fefce8',
+    border: '#fde047',
+    badgeBg: '#ca8a04',
+    titleColor: '#854d0e',
+  },
+  PAID: {
+    badge: 'Pago Confirmado',
+    title: 'Tu pedido figura como pagado',
+    subtitle: 'El estado de tu pedido fue actualizado a Pago Confirmado.',
+    bg: '#f0fdf4',
+    border: '#bbf7d0',
+    badgeBg: '#16a34a',
+    titleColor: '#14532d',
+  },
+  PACKED: {
+    badge: 'En Preparación',
+    title: 'Estamos preparando tu pedido',
+    subtitle: 'Tu pedido ya se encuentra empaquetado y listo para coordinar la entrega o retiro.',
+    bg: '#eff6ff',
+    border: '#bfdbfe',
+    badgeBg: '#2563eb',
+    titleColor: '#1e3a8a',
+  },
+  SHIPPED: {
+    badge: 'En Camino',
+    title: 'Tu pedido fue despachado',
+    subtitle: 'Tu pedido ya está en camino hacia el destino indicado.',
+    bg: '#f5f3ff',
+    border: '#ddd6fe',
+    badgeBg: '#7c3aed',
+    titleColor: '#4c1d95',
+  },
+  DELIVERED: {
+    badge: 'Entregado',
+    title: '¡Tu pedido fue entregado!',
+    subtitle: 'Registramos la entrega de tu pedido. Gracias por elegir Papes Confort.',
+    bg: '#f0fdf4',
+    border: '#bbf7d0',
+    badgeBg: '#15803d',
+    titleColor: '#14532d',
+  },
+  CANCELLED: {
+    badge: 'Cancelado',
+    title: 'Tu pedido fue cancelado',
+    subtitle: 'El pedido quedó registrado como cancelado.',
+    bg: '#fff1f2',
+    border: '#fecdd3',
+    badgeBg: '#e11d48',
+    titleColor: '#881337',
+  },
+};
+
+// Notificación al cliente ante cualquier actualización de estado o datos del pedido
+export async function sendCustomerOrderUpdatedEmail(data: CustomerOrderUpdatedData) {
+  const firstName = escapeHtml(data.name.split(' ')[0] || data.name);
+  const safeOrderNumber = escapeHtml(data.orderNumber);
+  const meta = ORDER_STATUS_EMAIL_META[data.status] || {
+    badge: data.status,
+    title: 'Actualización de tu pedido',
+    subtitle: 'Registramos una novedad en tu pedido.',
+    bg: '#f8fafc',
+    border: '#e2e8f0',
+    badgeBg: '#1f2c4f',
+    titleColor: '#0f172a',
+  };
+
+  let whatsappNumber = process.env.WHATSAPP_NUMBER || '5493445454261';
+  try {
+    const setting = await prisma.setting.findUnique({ where: { key: 'whatsapp_number' } });
+    if (setting?.value) whatsappNumber = setting.value;
+  } catch {}
+  const cleanPhone = whatsappNumber.replace(/\D/g, '');
+  const whatsappUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(
+    `Hola Papes Confort, les consulto por la actualización de mi pedido #${data.orderNumber}.`
+  )}`;
+
+  const frontendBase = (process.env.FRONTEND_URL || process.env.CORS_ORIGIN || 'https://papesconfort.com.ar').replace(
+    /\/+$/,
+    ''
+  );
+  const orderDetailUrl = `${frontendBase}/mi-cuenta/pedidos/${encodeURIComponent(data.orderNumber)}`;
+
+  const shippingTypeText =
+    data.shippingType === 'LOCAL_FREE'
+      ? 'Retiro en Sucursal (Gratis)'
+      : data.shippingType === 'LOCAL_PAID'
+      ? 'Envío Local a Domicilio'
+      : 'Envío a Convenir / Encomienda';
+
+  const heading = data.statusChanged
+    ? `${meta.title}, ${firstName}`
+    : `Actualizamos la información de tu pedido, ${firstName}`;
+  const subtitle = data.statusChanged
+    ? meta.subtitle
+    : `Realizamos una actualización en los datos de entrega u observaciones de tu pedido #${safeOrderNumber}.`;
+
+  const changesHtml =
+    data.changes && data.changes.length > 0
+      ? `
+      <div style="background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 18px; margin-bottom: 20px;">
+        <h3 style="color: #0f172a; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; margin: 0 0 12px 0; font-weight: 800;">
+          Cambios realizados
+        </h3>
+        <table style="width: 100%; font-size: 13px; border-collapse: collapse;">
+          ${data.changes
+            .map(
+              (c) => `
+            <tr style="border-bottom: 1px solid #f1f5f9;">
+              <td style="padding: 8px 0; color: #64748b; width: 155px; vertical-align: top;">${escapeHtml(c.label)}:</td>
+              <td style="padding: 8px 0; color: #0f172a; font-weight: 600; vertical-align: top;">${escapeHtml(c.value)}</td>
+            </tr>
+          `
+            )
+            .join('')}
+        </table>
+      </div>
+    `
+      : '';
+
+  const html = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 620px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 20px; background-color: #ffffff; color: #334155;">
+      <div style="text-align: center; margin-bottom: 24px;">
+        <h1 style="color: #e41414; margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.5px;">PAPES CONFORT</h1>
+        <p style="color: #64748b; font-size: 13px; margin-top: 4px; font-weight: 500;">Hogar &amp; Confort — Basavilbaso, Entre Ríos</p>
+      </div>
+
+      <div style="background-color: ${meta.bg}; border: 1px solid ${meta.border}; border-radius: 16px; padding: 20px; text-align: center; margin-bottom: 20px;">
+        <div style="display: inline-block; background-color: ${meta.badgeBg}; color: #ffffff; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; padding: 4px 14px; border-radius: 9999px; margin-bottom: 10px;">
+          ${escapeHtml(meta.badge)}
+        </div>
+        <h2 style="color: ${meta.titleColor}; font-size: 19px; font-weight: 800; margin: 4px 0 8px 0;">${heading}</h2>
+        <p style="color: #334155; font-size: 14px; margin: 0; line-height: 1.5;">
+          ${subtitle}
+        </p>
+        <p style="color: #64748b; font-size: 12px; margin: 10px 0 0 0; font-family: monospace; font-weight: 700;">
+          Pedido #${safeOrderNumber}
+        </p>
+      </div>
+
+      ${changesHtml}
+
+      <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px; padding: 18px; margin-bottom: 22px;">
+        <h3 style="color: #0f172a; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; margin: 0 0 12px 0; font-weight: 800;">
+          Resumen de Entrega
+        </h3>
+        <table style="width: 100%; font-size: 13px; border-collapse: collapse;">
+          <tr>
+            <td style="padding: 5px 0; color: #64748b; width: 155px; vertical-align: top;">Estado actual:</td>
+            <td style="padding: 5px 0; color: #0f172a; font-weight: 700;">${escapeHtml(meta.badge)}</td>
+          </tr>
+          <tr>
+            <td style="padding: 5px 0; color: #64748b; vertical-align: top;">Modalidad:</td>
+            <td style="padding: 5px 0; color: #0f172a; font-weight: 600;">${escapeHtml(shippingTypeText)}</td>
+          </tr>
+          <tr>
+            <td style="padding: 5px 0; color: #64748b; vertical-align: top;">Dirección:</td>
+            <td style="padding: 5px 0; color: #0f172a; font-weight: 600;">${escapeHtml(data.shippingAddress)}, ${escapeHtml(data.shippingCity)} (CP ${escapeHtml(data.shippingPostalCode)})</td>
+          </tr>
+          ${
+            data.customerPhone
+              ? `
+          <tr>
+            <td style="padding: 5px 0; color: #64748b; vertical-align: top;">Teléfono:</td>
+            <td style="padding: 5px 0; color: #0f172a; font-weight: 600;">${escapeHtml(data.customerPhone)}</td>
+          </tr>
+          `
+              : ''
+          }
+          ${
+            data.notes
+              ? `
+          <tr>
+            <td style="padding: 5px 0; color: #64748b; vertical-align: top;">Observaciones:</td>
+            <td style="padding: 5px 0; color: #0f172a; white-space: pre-line;">${escapeHtml(data.notes)}</td>
+          </tr>
+          `
+              : ''
+          }
+        </table>
+      </div>
+
+      <div style="text-align: center; margin-bottom: 24px;">
+        <a
+          href="${orderDetailUrl}"
+          target="_blank"
+          style="display: inline-block; background-color: #1f2c4f; color: #ffffff; text-decoration: none; font-weight: 700; font-size: 13px; padding: 12px 26px; border-radius: 12px; margin: 4px;"
+        >
+          Ver mi pedido
+        </a>
+        <a
+          href="${whatsappUrl}"
+          target="_blank"
+          style="display: inline-block; background-color: #16a34a; color: #ffffff; text-decoration: none; font-weight: 700; font-size: 13px; padding: 12px 26px; border-radius: 12px; margin: 4px;"
+        >
+          Consultar por WhatsApp
+        </a>
+      </div>
+
+      <div style="border-top: 1px solid #f1f5f9; padding-top: 16px; text-align: center; color: #94a3b8; font-size: 11px; line-height: 1.5;">
+        <p style="margin: 0 0 4px 0;"><strong>Papes Confort</strong> — Hogar &amp; Confort</p>
+        <p style="margin: 0;">Basavilbaso, Entre Ríos | papesconfort.com.ar</p>
+      </div>
+    </div>
+  `;
+
+  const subject = data.statusChanged
+    ? `Actualización de tu pedido #${data.orderNumber}: ${meta.badge} - Papes Confort`
+    : `Actualizamos los datos de tu pedido #${data.orderNumber} - Papes Confort`;
+
+  try {
+    await sendEmail({
+      to: data.email,
+      subject,
+      html,
+    });
+  } catch (error: any) {
+    console.warn(`[email.service] Error enviando correo de actualización de orden #${data.orderNumber} a ${data.email}:`, error.message);
+  }
+}
+
 export interface AdminNewCustomerNotificationData {
   name: string;
   email: string;

@@ -79,12 +79,12 @@ export default function MisPedidosPage() {
 
   return (
     <div>
-      <div className="border-b border-slate-100 pb-4 mb-6 flex items-center justify-between">
+      <div className="border-b border-slate-100 pb-4 mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold text-brand-black">Historial de Pedidos</h2>
           <p className="text-xs text-slate-500 mt-1">Revisá el estado y detalle de tus compras realizadas.</p>
         </div>
-        <span className="text-xs font-bold px-3 py-1 bg-slate-100 text-slate-600 rounded-full">
+        <span className="text-xs font-bold px-3 py-1 bg-slate-100 text-slate-600 rounded-full shrink-0">
           {total} {total === 1 ? 'pedido' : 'pedidos'}
         </span>
       </div>
@@ -121,6 +121,7 @@ export default function MisPedidosPage() {
               year: 'numeric',
               hour: '2-digit',
               minute: '2-digit',
+              hour12: false,
             });
 
             const totalItemsCount = order.items.reduce((acc, it) => acc + it.quantity, 0);
@@ -128,21 +129,21 @@ export default function MisPedidosPage() {
             return (
               <div
                 key={order.id}
-                className="flex flex-col sm:flex-row sm:items-center justify-between p-5 rounded-2xl border border-slate-100 bg-white hover:border-slate-200 hover:shadow-sm transition-all gap-4"
+                className="flex flex-col sm:flex-row sm:items-center justify-between p-4 sm:p-5 rounded-2xl border border-slate-100 bg-white hover:border-slate-200 hover:shadow-sm transition-all gap-4"
               >
-                <div className="space-y-1.5">
-                  <div className="flex items-center gap-3">
-                    <span className="text-sm font-black text-brand-black">#{order.orderNumber}</span>
+                <div className="space-y-1.5 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-black text-brand-black break-all">#{order.orderNumber}</span>
                     <span
                       className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${badge.color}`}
                     >
-                      <BadgeIcon className="h-3 w-3" />
+                      <BadgeIcon className="h-3 w-3 shrink-0" />
                       {badge.label}
                     </span>
                   </div>
 
-                  <p className="text-xs text-slate-400 flex items-center gap-2">
-                    <span>{formattedDate}</span>
+                  <p className="text-xs text-slate-400 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                    <span>{formattedDate} hs</span>
                     <span>•</span>
                     <span>
                       {totalItemsCount} {totalItemsCount === 1 ? 'producto' : 'productos'}
@@ -150,7 +151,7 @@ export default function MisPedidosPage() {
                   </p>
                 </div>
 
-                <div className="flex items-center justify-between sm:justify-end gap-4 pt-3 sm:pt-0 border-t sm:border-t-0 border-slate-100">
+                <div className="flex items-center justify-between sm:justify-end gap-4 pt-3 sm:pt-0 border-t sm:border-t-0 border-slate-100 shrink-0">
                   <div className="text-left sm:text-right">
                     <p className="text-xs text-slate-400">Total</p>
                     <p className="text-base font-extrabold text-brand-red">{formattedTotal}</p>

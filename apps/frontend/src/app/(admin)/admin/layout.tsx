@@ -140,7 +140,7 @@ function AdminLayoutInner({ children }: { children: React.ReactNode }) {
   ];
 
   return (
-    <div className="min-h-screen bg-slate-50/50 flex flex-col">
+    <div className="min-h-screen bg-slate-50/50 flex flex-col overflow-x-hidden">
       {/* 1. Header Único del Panel de Administración */}
       <header className="sticky top-0 z-50 h-16 bg-white border-b border-slate-200/80 px-4 md:px-8 flex items-center justify-between shadow-2xs">
         <div className="flex items-center gap-3">
@@ -446,8 +446,8 @@ function AdminLayoutInner({ children }: { children: React.ReactNode }) {
         </aside>
 
         {/* Main Content Area */}
-        <main className="flex-grow p-4 sm:p-6 md:p-10 overflow-y-auto">
-          <div className="max-w-5xl mx-auto">{children}</div>
+        <main className="flex-grow min-w-0 p-4 sm:p-6 md:p-10 overflow-y-auto overflow-x-hidden">
+          <div className="max-w-5xl mx-auto min-w-0">{children}</div>
         </main>
       </div>
     </div>

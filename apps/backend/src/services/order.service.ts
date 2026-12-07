@@ -9,6 +9,7 @@ import {
   DEFAULT_SETTINGS,
   BankAccountDto,
   OrderStatus,
+  UpdateAdminOrderPayload,
 } from '@papes-confort/shared';
 import { Customer, Order, OrderItem, Prisma } from '@prisma/client';
 import { env } from '../config/env';
@@ -21,6 +22,7 @@ import {
   sendCustomerOrderCancelledEmail,
   sendAdminNewPaidOrderNotificationEmail,
   sendCustomerOrderShippedEmail,
+  sendCustomerOrderUpdatedEmail,
 } from './email.service';
 
 /**
@@ -45,9 +47,15 @@ export function calculateBusinessHoursExpiration(startDate: Date, businessHours:
   return date;
 }
 
-/**
- * Mapea una orden de Prisma a OrderDetailDto
- */
+const CUSTOMER_BILLING_SELECT = {
+  cuilCuit: true,
+  address: true,
+  city: true,
+  province: true,
+  postalCode: true,
+} as const;
+
+// Mapeo de orden a DTO
 export function mapOrderToDetailDto(
   order: any,
   items?: any[],
@@ -86,6 +94,16 @@ export function mapOrderToDetailDto(
     }
     : null;
 
+  const customerBilling = order.customer
+    ? {
+      cuilCuit: order.customer.cuilCuit ?? null,
+      address: order.customer.address ?? null,
+      city: order.customer.city ?? null,
+      province: order.customer.province ?? null,
+      postalCode: order.customer.postalCode ?? null,
+    }
+    : null;
+
   return {
     id: order.id,
     orderNumber: order.orderNumber,
@@ -99,6 +117,8 @@ export function mapOrderToDetailDto(
     customerEmail: order.customerEmail,
     customerName: order.customerName,
     customerPhone: order.customerPhone || '',
+    customerCuilCuit: order.customer?.cuilCuit ?? null,
+    customerBilling,
     shippingAddress: order.shippingAddress,
     shippingCity: order.shippingCity,
     shippingPostalCode: order.shippingPostalCode,
@@ -470,9 +490,7 @@ export async function createOrderFromCart(
   };
 }
 
-/**
- * 2. Restaurar Stock y Cancelar Orden (Transacción atómica)
- */
+// Restauración de stock y cancelación atómica
 export async function restoreStockAndCancel(orderId: string, reason: string): Promise<Order> {
   const order = await prisma.order.findUnique({
     where: { id: orderId },
@@ -483,34 +501,18 @@ export async function restoreStockAndCancel(orderId: string, reason: string): Pr
     throw new Error(`Orden con ID ${orderId} no encontrada`);
   }
 
-  // Si ya estaba cancelada, no restaurar nuevamente
   if (order.status === OrderStatus.CANCELLED) {
     return order;
   }
 
-  // Solo restaurar stock si la orden estaba en estados con stock reservado
-  const hasReservedStock = [
-    OrderStatus.PENDING_GATEWAY,
-    OrderStatus.PENDING_CONFIRMATION,
-    OrderStatus.PENDING_PAYMENT,
-  ].includes(order.status as any);
+  const currentNotes = order.notes ? `${order.notes} | Cancelación: ${reason}` : `Cancelación: ${reason}`;
 
-  const updatedOrder = await prisma.$transaction(async (tx) => {
-    if (hasReservedStock && order.items.length > 0) {
-      for (const item of order.items) {
-        await tx.product.update({
-          where: { id: item.productId },
-          data: {
-            stock: { increment: item.quantity },
-          },
-        });
-      }
-    }
-
-    const currentNotes = order.notes ? `${order.notes} | Cancelación: ${reason}` : `Cancelación: ${reason}`;
-
-    return tx.order.update({
-      where: { id: order.id },
+  const { updatedOrder, cancelledNow } = await prisma.$transaction(async (tx) => {
+    const guard = await tx.order.updateMany({
+      where: {
+        id: order.id,
+        status: { not: OrderStatus.CANCELLED },
+      },
       data: {
         status: OrderStatus.CANCELLED,
         cancelledAt: new Date(),
@@ -518,22 +520,38 @@ export async function restoreStockAndCancel(orderId: string, reason: string): Pr
         gatewayExpiresAt: null,
       },
     });
+
+    if (guard.count === 0) {
+      const existing = await tx.order.findUniqueOrThrow({ where: { id: order.id } });
+      return { updatedOrder: existing, cancelledNow: false };
+    }
+
+    for (const item of order.items) {
+      await tx.product.updateMany({
+        where: { id: item.productId },
+        data: {
+          stock: { increment: item.quantity },
+        },
+      });
+    }
+
+    const fresh = await tx.order.findUniqueOrThrow({ where: { id: order.id } });
+    return { updatedOrder: fresh, cancelledNow: true };
   });
 
-  // Notificar al cliente vía correo
-  sendCustomerOrderCancelledEmail({
-    name: order.customerName,
-    email: order.customerEmail,
-    orderNumber: order.orderNumber,
-    reason,
-  }).catch(() => { });
+  if (cancelledNow) {
+    sendCustomerOrderCancelledEmail({
+      name: order.customerName,
+      email: order.customerEmail,
+      orderNumber: order.orderNumber,
+      reason,
+    }).catch(() => { });
+  }
 
   return updatedOrder;
 }
 
-/**
- * 3. Aplicar Resultado de Pago (Mobbex Webhook / Status Polling) - Idempotente
- */
+// Aplicación de resultado de pago
 export async function applyPaymentResult(
   referenceOrOrderNumber: string,
   result: PaymentResult,
@@ -558,29 +576,90 @@ export async function applyPaymentResult(
     throw new Error(`Orden no encontrada con referencia: ${referenceOrOrderNumber}`);
   }
 
-  // Idempotencia: Si ya está en PAID, no volver a procesar ni reenviar email
-  if (order.status === OrderStatus.PAID) {
+  const isRefundOrVoidCode = /^6\d{2}$/.test(String(meta?.paymentStatus || ''));
+  const paidFlowStatuses: OrderStatus[] = [
+    OrderStatus.PAID,
+    OrderStatus.PACKED,
+    OrderStatus.SHIPPED,
+    OrderStatus.DELIVERED,
+  ];
+  const isPaidFlow = paidFlowStatuses.includes(order.status as OrderStatus);
+
+  if (isPaidFlow) {
+    if (result === PaymentResult.REJECTED && isRefundOrVoidCode) {
+      const cancelled = await restoreStockAndCancel(
+        order.id,
+        'El pago fue anulado o devuelto.'
+      );
+
+      return prisma.order.update({
+        where: { id: cancelled.id },
+        data: {
+          paymentStatus: meta?.paymentStatus || '601',
+          gatewayPaymentId: meta?.paymentId || order.gatewayPaymentId,
+        },
+      });
+    }
     return order;
   }
 
-  // Si ya está cancelada y se rechaza de nuevo, no hacer nada
   if (order.status === OrderStatus.CANCELLED && result === PaymentResult.REJECTED) {
     return order;
   }
 
   if (result === PaymentResult.APPROVED) {
-    const updated = await prisma.order.update({
-      where: { id: order.id },
-      data: {
-        status: OrderStatus.PAID,
-        gatewayExpiresAt: null,
-        gatewayPaymentId: meta?.paymentId || order.gatewayPaymentId,
-        installmentsCount: meta?.installments ?? order.installmentsCount,
-        paymentStatus: meta?.paymentStatus || '200',
-      },
-    });
+    let updated: Order;
 
-    // Vaciar el carrito activo del cliente recién cuando el pago quedó confirmado
+    if (order.status === OrderStatus.CANCELLED) {
+      updated = await prisma.$transaction(async (tx) => {
+        const insufficientItems: string[] = [];
+
+        for (const item of order.items) {
+          const dec = await tx.product.updateMany({
+            where: { id: item.productId, stock: { gte: item.quantity } },
+            data: { stock: { decrement: item.quantity } },
+          });
+          if (dec.count === 0) {
+            insufficientItems.push(`${item.productNameSnapshot} (x${item.quantity})`);
+          }
+        }
+
+        const lateNote =
+          insufficientItems.length > 0
+            ? `Pago acreditado tras vencimiento de reserva — verificar stock de: ${insufficientItems.join(', ')}`
+            : null;
+        const mergedNotes = lateNote
+          ? order.notes
+            ? `${order.notes} | ${lateNote}`
+            : lateNote
+          : order.notes;
+
+        return tx.order.update({
+          where: { id: order.id },
+          data: {
+            status: OrderStatus.PAID,
+            cancelledAt: null,
+            gatewayExpiresAt: null,
+            gatewayPaymentId: meta?.paymentId || order.gatewayPaymentId,
+            installmentsCount: meta?.installments ?? order.installmentsCount,
+            paymentStatus: meta?.paymentStatus || '200',
+            notes: mergedNotes,
+          },
+        });
+      });
+    } else {
+      updated = await prisma.order.update({
+        where: { id: order.id },
+        data: {
+          status: OrderStatus.PAID,
+          gatewayExpiresAt: null,
+          gatewayPaymentId: meta?.paymentId || order.gatewayPaymentId,
+          installmentsCount: meta?.installments ?? order.installmentsCount,
+          paymentStatus: meta?.paymentStatus || '200',
+        },
+      });
+    }
+
     if (order.customerId) {
       const activeCarts = await prisma.cart.findMany({
         where: { customerId: order.customerId, status: 'ACTIVE' },
@@ -602,7 +681,6 @@ export async function applyPaymentResult(
       total: Number(order.total),
     }).catch(() => { });
 
-    // Notificar a Ale con detalle completo del pedido para carga manual en GesCom
     notifyAdminOrderPaid(order.id).catch(() => { });
 
     return updated;
@@ -623,7 +701,6 @@ export async function applyPaymentResult(
     });
   }
 
-  // Si está PENDING (ej: 302 en Mobbex)
   return prisma.order.update({
     where: { id: order.id },
     data: {
@@ -633,9 +710,7 @@ export async function applyPaymentResult(
   });
 }
 
-/**
- * 4. Confirmar Transferencia por Administrador
- */
+// Confirmación de transferencia bancaria
 export async function confirmTransfer(
   orderId: string,
   adminId: string,
@@ -654,6 +729,7 @@ export async function confirmTransfer(
   const order = await prisma.order.findUnique({
     where: { id: orderId },
     include: {
+      customer: { select: CUSTOMER_BILLING_SELECT },
       items: {
         include: {
           product: {
@@ -667,6 +743,14 @@ export async function confirmTransfer(
   if (!order) {
     const err: any = new Error('Orden no encontrada');
     err.statusCode = 404;
+    throw err;
+  }
+
+  if (order.status === OrderStatus.CANCELLED) {
+    const err: any = new Error(
+      'Este pedido está cancelado y su stock fue devuelto. Para reactivarlo, primero cambiá su estado desde el detalle del pedido.'
+    );
+    err.statusCode = 409;
     throw err;
   }
 
@@ -684,6 +768,7 @@ export async function confirmTransfer(
       gatewayExpiresAt: null,
     },
     include: {
+      customer: { select: CUSTOMER_BILLING_SELECT },
       items: {
         include: {
           product: {
@@ -701,7 +786,6 @@ export async function confirmTransfer(
     total: Number(order.total),
   }).catch(() => { });
 
-  // Notificar a Ale con detalle completo del pedido para carga manual en GesCom
   notifyAdminOrderPaid(order.id).catch(() => { });
 
   return mapOrderToDetailDto(updatedOrder, updatedOrder.items, bankAccount);
@@ -774,6 +858,7 @@ export async function getAdminOrders(
       { customerEmail: { contains: s, mode: 'insensitive' } },
       { customerPhone: { contains: s, mode: 'insensitive' } },
       { gatewayCheckoutId: { contains: s, mode: 'insensitive' } },
+      { customer: { cuilCuit: { contains: s, mode: 'insensitive' } } },
     ];
   }
 
@@ -785,6 +870,7 @@ export async function getAdminOrders(
       orderBy: { createdAt: 'desc' },
       include: {
         bankAccount: true,
+        customer: { select: CUSTOMER_BILLING_SELECT },
         items: {
           include: {
             product: {
@@ -810,18 +896,18 @@ export async function getAdminOrders(
   };
 }
 
-/**
- * 7. Actualizar Estado de la Orden por Administrador
- */
+// Actualización de estado de la orden por administrador
 export async function updateAdminOrderStatus(
   orderId: string,
   newStatus: OrderStatus,
-  _adminId: string
+  _adminId: string,
+  reason?: string
 ): Promise<OrderDetailDto> {
   const order = await prisma.order.findUnique({
     where: { id: orderId },
     include: {
       bankAccount: true,
+      customer: { select: CUSTOMER_BILLING_SELECT },
       items: {
         include: {
           product: {
@@ -838,36 +924,116 @@ export async function updateAdminOrderStatus(
     throw err;
   }
 
-  // Si pasa a CANCELLED y tiene stock reservado, restaurar stock
   if (newStatus === OrderStatus.CANCELLED) {
-    const cancelled = await restoreStockAndCancel(order.id, 'Cancelado manualmente por administración');
-    return mapOrderToDetailDto(cancelled, order.items, order.bankAccount);
+    const cancelReason = reason?.trim() || 'Cancelado manualmente por administración';
+    const cancelled = await restoreStockAndCancel(order.id, cancelReason);
+    return mapOrderToDetailDto(
+      { ...cancelled, customer: order.customer },
+      order.items,
+      order.bankAccount
+    );
   }
 
-  const updated = await prisma.order.update({
-    where: { id: order.id },
-    data: {
-      status: newStatus,
-      ...(newStatus === OrderStatus.PAID ? { gatewayExpiresAt: null } : {}),
-    },
-    include: {
-      bankAccount: true,
-      items: {
+  let updated: typeof order;
+
+  if (order.status === OrderStatus.CANCELLED) {
+    updated = await prisma.$transaction(async (tx) => {
+      const guard = await tx.order.updateMany({
+        where: { id: order.id, status: OrderStatus.CANCELLED },
+        data: {
+          status: newStatus,
+          cancelledAt: null,
+          ...(newStatus === OrderStatus.PAID ? { gatewayExpiresAt: null } : {}),
+        },
+      });
+
+      if (guard.count === 0) {
+        const err: any = new Error('El estado del pedido cambió recientemente. Actualizá la vista e intentá de nuevo.');
+        err.statusCode = 409;
+        throw err;
+      }
+
+      for (const item of order.items) {
+        const dec = await tx.product.updateMany({
+          where: { id: item.productId, stock: { gte: item.quantity } },
+          data: { stock: { decrement: item.quantity } },
+        });
+        if (dec.count === 0) {
+          const err: any = new Error(
+            `No hay stock suficiente de "${item.productNameSnapshot}" para reactivar este pedido.`
+          );
+          err.statusCode = 409;
+          throw err;
+        }
+      }
+
+      return tx.order.findUniqueOrThrow({
+        where: { id: order.id },
         include: {
-          product: {
-            include: { images: { orderBy: { sortOrder: 'asc' } } },
+          bankAccount: true,
+          customer: { select: CUSTOMER_BILLING_SELECT },
+          items: {
+            include: {
+              product: {
+                include: { images: { orderBy: { sortOrder: 'asc' } } },
+              },
+            },
+          },
+        },
+      });
+    });
+  } else {
+    updated = await prisma.order.update({
+      where: { id: order.id },
+      data: {
+        status: newStatus,
+        ...(newStatus === OrderStatus.PAID ? { gatewayExpiresAt: null } : {}),
+      },
+      include: {
+        bankAccount: true,
+        customer: { select: CUSTOMER_BILLING_SELECT },
+        items: {
+          include: {
+            product: {
+              include: { images: { orderBy: { sortOrder: 'asc' } } },
+            },
           },
         },
       },
-    },
-  });
-
-  if (newStatus === OrderStatus.PAID && order.status !== OrderStatus.PAID) {
-    notifyAdminOrderPaid(order.id).catch(() => { });
+    });
   }
 
-  // Notificar al cliente por email cuando el pedido sea despachado (SHIPPED)
-  if (newStatus === OrderStatus.SHIPPED && order.status !== OrderStatus.SHIPPED) {
+  const wasAlreadyPaidFlow = ['PAID', 'PACKED', 'SHIPPED', 'DELIVERED'].includes(order.status);
+  const statusChanged = newStatus !== order.status;
+  let customerNotified = false;
+
+  if (newStatus === OrderStatus.PAID && !wasAlreadyPaidFlow) {
+    if (order.customerId) {
+      const activeCarts = await prisma.cart.findMany({
+        where: { customerId: order.customerId, status: 'ACTIVE' },
+        select: { id: true },
+      });
+      if (activeCarts.length > 0) {
+        const cartIds = activeCarts.map((c) => c.id);
+        await prisma.cartItem.deleteMany({ where: { cartId: { in: cartIds } } }).catch(() => {});
+        await prisma.cart
+          .updateMany({ where: { id: { in: cartIds } }, data: { status: 'ORDERED' } })
+          .catch(() => {});
+      }
+    }
+
+    sendCustomerPaymentApprovedEmail({
+      name: updated.customerName,
+      email: updated.customerEmail,
+      orderNumber: updated.orderNumber,
+      total: Number(updated.total),
+    }).catch(() => {});
+    customerNotified = true;
+
+    notifyAdminOrderPaid(order.id).catch(() => {});
+  }
+
+  if (newStatus === OrderStatus.SHIPPED && statusChanged) {
     sendCustomerOrderShippedEmail({
       name: updated.customerName,
       email: updated.customerEmail,
@@ -888,6 +1054,137 @@ export async function updateAdminOrderStatus(
       notes: updated.notes,
     }).catch((err) => {
       console.warn(`[order.service] No se pudo enviar email de despacho para orden #${updated.orderNumber}:`, err?.message || err);
+    });
+    customerNotified = true;
+  }
+
+  if (statusChanged && !customerNotified) {
+    sendCustomerOrderUpdatedEmail({
+      name: updated.customerName,
+      email: updated.customerEmail,
+      orderNumber: updated.orderNumber,
+      status: updated.status,
+      statusChanged: true,
+      shippingType: updated.shippingType,
+      shippingAddress: updated.shippingAddress,
+      shippingCity: updated.shippingCity,
+      shippingPostalCode: updated.shippingPostalCode,
+      customerPhone: updated.customerPhone,
+      notes: updated.notes,
+    }).catch((err) => {
+      console.warn(`[order.service] No se pudo enviar email de actualización para orden #${updated.orderNumber}:`, err?.message || err);
+    });
+  }
+
+  return mapOrderToDetailDto(updated, updated.items, updated.bankAccount);
+}
+
+// Actualización de datos de entrega y observaciones por administrador
+export async function updateAdminOrderDetails(
+  orderId: string,
+  payload: UpdateAdminOrderPayload
+): Promise<OrderDetailDto> {
+  const existing = await prisma.order.findUnique({ where: { id: orderId } });
+
+  if (!existing) {
+    const err: any = new Error('Orden no encontrada');
+    err.statusCode = 404;
+    throw err;
+  }
+
+  const nextShippingType = payload.shippingType ?? existing.shippingType;
+  const nextShippingAddress =
+    payload.shippingAddress !== undefined ? payload.shippingAddress.trim() : existing.shippingAddress;
+  const nextShippingCity =
+    payload.shippingCity !== undefined ? payload.shippingCity.trim() : existing.shippingCity;
+  const nextShippingPostalCode =
+    payload.shippingPostalCode !== undefined ? payload.shippingPostalCode.trim() : existing.shippingPostalCode;
+  const nextCustomerPhone =
+    payload.customerPhone !== undefined ? payload.customerPhone.trim() : existing.customerPhone;
+  const nextNotes =
+    payload.notes !== undefined
+      ? payload.notes && payload.notes.trim()
+        ? payload.notes.trim()
+        : null
+      : existing.notes;
+
+  const updated = await prisma.order.update({
+    where: { id: orderId },
+    data: {
+      ...(payload.shippingType !== undefined ? { shippingType: nextShippingType } : {}),
+      ...(payload.shippingAddress !== undefined ? { shippingAddress: nextShippingAddress } : {}),
+      ...(payload.shippingCity !== undefined ? { shippingCity: nextShippingCity } : {}),
+      ...(payload.shippingPostalCode !== undefined ? { shippingPostalCode: nextShippingPostalCode } : {}),
+      ...(payload.customerPhone !== undefined ? { customerPhone: nextCustomerPhone } : {}),
+      ...(payload.notes !== undefined ? { notes: nextNotes } : {}),
+    },
+    include: {
+      bankAccount: true,
+      customer: { select: CUSTOMER_BILLING_SELECT },
+      items: {
+        include: {
+          product: {
+            include: { images: { orderBy: { sortOrder: 'asc' } } },
+          },
+        },
+      },
+    },
+  });
+
+  const formatShippingLabel = (type: string) =>
+    type === 'LOCAL_FREE'
+      ? 'Retiro en Sucursal (Gratis)'
+      : type === 'LOCAL_PAID'
+      ? 'Envío Local a Domicilio'
+      : 'Envío a Convenir / Encomienda';
+
+  const changes: Array<{ label: string; value: string }> = [];
+
+  if (nextShippingType !== existing.shippingType) {
+    changes.push({ label: 'Modalidad de entrega', value: formatShippingLabel(nextShippingType) });
+  }
+
+  if (
+    nextShippingAddress !== existing.shippingAddress ||
+    nextShippingCity !== existing.shippingCity ||
+    nextShippingPostalCode !== existing.shippingPostalCode
+  ) {
+    changes.push({
+      label: 'Dirección de entrega',
+      value: `${nextShippingAddress}, ${nextShippingCity} (CP ${nextShippingPostalCode})`,
+    });
+  }
+
+  if (nextCustomerPhone !== existing.customerPhone) {
+    changes.push({
+      label: 'Teléfono de contacto',
+      value: nextCustomerPhone || 'Sin especificar',
+    });
+  }
+
+  if (nextNotes !== existing.notes) {
+    changes.push({
+      label: 'Observaciones',
+      value: nextNotes || 'Se quitaron las observaciones anteriores',
+    });
+  }
+
+  if (changes.length > 0) {
+    sendCustomerOrderUpdatedEmail({
+      name: updated.customerName,
+      email: updated.customerEmail,
+      orderNumber: updated.orderNumber,
+      status: updated.status,
+      statusChanged: false,
+      changes,
+      shippingType: updated.shippingType,
+      shippingAddress: updated.shippingAddress,
+      shippingCity: updated.shippingCity,
+      shippingPostalCode: updated.shippingPostalCode,
+      customerPhone: updated.customerPhone,
+      notes: updated.notes,
+    }).catch((err) => {
+      console.warn(`[order.service] No se pudo enviar email de edición para orden #${updated.orderNumber}:`, err?.message || err);
     });
   }
 

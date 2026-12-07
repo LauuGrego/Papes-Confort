@@ -457,8 +457,8 @@ export default function AdminSuscriptoresPage() {
         </div>
       </div>
 
-      {/* 3. Navegación por Pestañas */}
-      <div className="border-b border-slate-200 flex items-center gap-8">
+      {/* Navegación por Pestañas */}
+      <div className="border-b border-slate-200 flex flex-wrap items-center gap-x-6 gap-y-2">
         <button
           onClick={() => setActiveTab('subscribers')}
           className={`pb-3 text-sm font-bold transition relative flex items-center gap-2 ${
@@ -502,9 +502,9 @@ export default function AdminSuscriptoresPage() {
       {activeTab === 'subscribers' && (
         <div className="space-y-4">
           {/* Barra de Filtros y Búsqueda */}
-          <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="flex flex-1 items-center gap-3">
-              <div className="relative flex-1 max-w-md">
+          <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="flex flex-col sm:flex-row flex-1 sm:items-center gap-3 min-w-0">
+              <div className="relative flex-1 sm:max-w-md min-w-0">
                 <Search className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
@@ -519,7 +519,7 @@ export default function AdminSuscriptoresPage() {
               </div>
 
               {/* Filtro por estado de suscripción */}
-              <div className="flex items-center bg-slate-100 p-1 rounded-xl text-xs font-semibold">
+              <div className="flex flex-wrap items-center bg-slate-100 p-1 rounded-xl text-xs font-semibold gap-1">
                 <button
                   onClick={() => {
                     setFilterStatus('subscribed');
@@ -589,118 +589,205 @@ export default function AdminSuscriptoresPage() {
                 </p>
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm text-slate-600">
-                  <thead className="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-500 uppercase tracking-wider">
-                    <tr>
-                      <th className="py-3.5 px-6">Cliente</th>
-                      <th className="py-3.5 px-6">Contacto & Ubicación</th>
-                      <th className="py-3.5 px-6">Compras</th>
-                      <th className="py-3.5 px-6">Fecha Registro</th>
-                      <th className="py-3.5 px-6">Suscripción a Novedades</th>
-                      <th className="py-3.5 px-6 text-right">Acción</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {subscribers.map((customer) => (
-                      <tr key={customer.id} className="hover:bg-slate-50/60 transition">
-                        {/* Cliente */}
-                        <td className="py-4 px-6">
-                          <div className="flex items-center gap-3">
-                            <div className="h-9 w-9 rounded-full bg-slate-100 text-slate-700 font-bold flex items-center justify-center text-xs shrink-0 border border-slate-200">
-                              {customer.name
-                                .split(' ')
-                                .map((n) => n[0])
-                                .slice(0, 2)
-                                .join('')
-                                .toUpperCase()}
-                            </div>
-                            <div>
-                              <div className="font-bold text-slate-900">{customer.name}</div>
-                              <div className="text-xs text-slate-500 font-mono">{customer.email}</div>
-                            </div>
+              <>
+                {/* Vista Mobile y Tablet en Cards */}
+                <div className="lg:hidden divide-y divide-slate-100">
+                  {subscribers.map((customer) => (
+                    <article key={customer.id} className="p-4 space-y-3 bg-white">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="h-9 w-9 rounded-full bg-slate-100 text-slate-700 font-bold flex items-center justify-center text-xs shrink-0 border border-slate-200">
+                            {customer.name
+                              .split(' ')
+                              .map((n) => n[0])
+                              .slice(0, 2)
+                              .join('')
+                              .toUpperCase()}
                           </div>
-                        </td>
-
-                        {/* Contacto & Ubicación */}
-                        <td className="py-4 px-6">
-                          <div className="space-y-0.5 text-xs">
-                            {customer.phone ? (
-                              <div className="flex items-center gap-1.5 text-slate-700">
-                                <Smartphone className="h-3.5 w-3.5 text-slate-400" />
-                                <span>{customer.phone}</span>
-                              </div>
-                            ) : (
-                              <span className="text-slate-400 italic">Sin teléfono</span>
-                            )}
-                            {(customer.city || customer.province) && (
-                              <div className="flex items-center gap-1.5 text-slate-500">
-                                <MapPin className="h-3.5 w-3.5 text-slate-400" />
-                                <span>
-                                  {[customer.city, customer.province].filter(Boolean).join(', ')}
-                                </span>
-                              </div>
-                            )}
+                          <div className="min-w-0">
+                            <p className="font-bold text-slate-900 text-sm truncate">{customer.name}</p>
+                            <p className="text-xs text-slate-500 font-mono break-all">{customer.email}</p>
                           </div>
-                        </td>
+                        </div>
 
-                        {/* Pedidos */}
-                        <td className="py-4 px-6">
-                          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">
+                        {customer.marketingOptIn ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
+                            <CheckCircle className="h-3 w-3 text-emerald-600" />
+                            <span>Suscrito</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-500 border border-slate-200 shrink-0">
+                            <XCircle className="h-3 w-3 text-slate-400" />
+                            <span>No suscrito</span>
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="rounded-xl bg-slate-50 border border-slate-100 p-3 space-y-1.5 text-xs">
+                        {customer.phone ? (
+                          <div className="flex items-center gap-1.5 text-slate-700">
+                            <Smartphone className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                            <span>{customer.phone}</span>
+                          </div>
+                        ) : (
+                          <span className="text-slate-400 italic block">Sin teléfono</span>
+                        )}
+                        {(customer.city || customer.province) && (
+                          <div className="flex items-center gap-1.5 text-slate-500">
+                            <MapPin className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                            <span>{[customer.city, customer.province].filter(Boolean).join(', ')}</span>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-semibold bg-slate-100 text-slate-700">
                             <ShoppingBag className="h-3 w-3 text-slate-400" />
                             <span>{customer.ordersCount} pedidos</span>
-                          </div>
-                        </td>
+                          </span>
+                          <span>
+                            Registro:{' '}
+                            {new Date(customer.createdAt).toLocaleDateString('es-AR', {
+                              day: '2-digit',
+                              month: 'short',
+                              year: 'numeric',
+                            })}
+                          </span>
+                        </div>
 
-                        {/* Fecha */}
-                        <td className="py-4 px-6 text-xs text-slate-500">
-                          {new Date(customer.createdAt).toLocaleDateString('es-AR', {
-                            day: '2-digit',
-                            month: 'short',
-                            year: 'numeric',
-                          })}
-                        </td>
-
-                        {/* Estado Opt-In */}
-                        <td className="py-4 px-6">
-                          {customer.marketingOptIn ? (
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                              <CheckCircle className="h-3.5 w-3.5 text-emerald-600" />
-                              Suscrito a Novedades
-                            </span>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleOptIn(customer)}
+                          disabled={togglingId === customer.id}
+                          className={`text-xs font-bold px-3 py-1.5 rounded-xl border transition cursor-pointer ${
+                            customer.marketingOptIn
+                              ? 'border-rose-200 text-rose-600 hover:bg-rose-50'
+                              : 'border-emerald-200 text-emerald-600 hover:bg-emerald-50'
+                          }`}
+                        >
+                          {togglingId === customer.id ? (
+                            <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                          ) : customer.marketingOptIn ? (
+                            'Desuscribir'
                           ) : (
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-500 border border-slate-200">
-                              <XCircle className="h-3.5 w-3.5 text-slate-400" />
-                              No suscrito
-                            </span>
+                            'Suscribir'
                           )}
-                        </td>
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
 
-                        {/* Toggle */}
-                        <td className="py-4 px-6 text-right">
-                          <button
-                            onClick={() => handleToggleOptIn(customer)}
-                            disabled={togglingId === customer.id}
-                            className={`text-xs font-bold px-3 py-1.5 rounded-xl border transition ${
-                              customer.marketingOptIn
-                                ? 'border-rose-200 text-rose-600 hover:bg-rose-50'
-                                : 'border-emerald-200 text-emerald-600 hover:bg-emerald-50'
-                            }`}
-                          >
-                            {togglingId === customer.id ? (
-                              <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                            ) : customer.marketingOptIn ? (
-                              'Desuscribir'
-                            ) : (
-                              'Suscribir'
-                            )}
-                          </button>
-                        </td>
+                {/* Vista Desktop en Tabla */}
+                <div className="hidden lg:block">
+                  <table className="w-full text-left text-sm text-slate-600">
+                    <thead className="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-500 uppercase tracking-wider">
+                      <tr>
+                        <th className="py-3.5 px-6">Cliente</th>
+                        <th className="py-3.5 px-6">Contacto & Ubicación</th>
+                        <th className="py-3.5 px-6">Compras</th>
+                        <th className="py-3.5 px-6">Fecha Registro</th>
+                        <th className="py-3.5 px-6">Suscripción a Novedades</th>
+                        <th className="py-3.5 px-6 text-right">Acción</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {subscribers.map((customer) => (
+                        <tr key={customer.id} className="hover:bg-slate-50/60 transition">
+                          <td className="py-4 px-6">
+                            <div className="flex items-center gap-3">
+                              <div className="h-9 w-9 rounded-full bg-slate-100 text-slate-700 font-bold flex items-center justify-center text-xs shrink-0 border border-slate-200">
+                                {customer.name
+                                  .split(' ')
+                                  .map((n) => n[0])
+                                  .slice(0, 2)
+                                  .join('')
+                                  .toUpperCase()}
+                              </div>
+                              <div>
+                                <div className="font-bold text-slate-900">{customer.name}</div>
+                                <div className="text-xs text-slate-500 font-mono">{customer.email}</div>
+                              </div>
+                            </div>
+                          </td>
+
+                          <td className="py-4 px-6">
+                            <div className="space-y-0.5 text-xs">
+                              {customer.phone ? (
+                                <div className="flex items-center gap-1.5 text-slate-700">
+                                  <Smartphone className="h-3.5 w-3.5 text-slate-400" />
+                                  <span>{customer.phone}</span>
+                                </div>
+                              ) : (
+                                <span className="text-slate-400 italic">Sin teléfono</span>
+                              )}
+                              {(customer.city || customer.province) && (
+                                <div className="flex items-center gap-1.5 text-slate-500">
+                                  <MapPin className="h-3.5 w-3.5 text-slate-400" />
+                                  <span>
+                                    {[customer.city, customer.province].filter(Boolean).join(', ')}
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+                          </td>
+
+                          <td className="py-4 px-6">
+                            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">
+                              <ShoppingBag className="h-3 w-3 text-slate-400" />
+                              <span>{customer.ordersCount} pedidos</span>
+                            </div>
+                          </td>
+
+                          <td className="py-4 px-6 text-xs text-slate-500">
+                            {new Date(customer.createdAt).toLocaleDateString('es-AR', {
+                              day: '2-digit',
+                              month: 'short',
+                              year: 'numeric',
+                            })}
+                          </td>
+
+                          <td className="py-4 px-6">
+                            {customer.marketingOptIn ? (
+                              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                <CheckCircle className="h-3.5 w-3.5 text-emerald-600" />
+                                Suscrito a Novedades
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-500 border border-slate-200">
+                                <XCircle className="h-3.5 w-3.5 text-slate-400" />
+                                No suscrito
+                              </span>
+                            )}
+                          </td>
+
+                          <td className="py-4 px-6 text-right">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleOptIn(customer)}
+                              disabled={togglingId === customer.id}
+                              className={`text-xs font-bold px-3 py-1.5 rounded-xl border transition cursor-pointer ${
+                                customer.marketingOptIn
+                                  ? 'border-rose-200 text-rose-600 hover:bg-rose-50'
+                                  : 'border-emerald-200 text-emerald-600 hover:bg-emerald-50'
+                              }`}
+                            >
+                              {togglingId === customer.id ? (
+                                <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                              ) : customer.marketingOptIn ? (
+                                'Desuscribir'
+                              ) : (
+                                'Suscribir'
+                              )}
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
 
             {/* Paginación */}
@@ -943,58 +1030,109 @@ export default function AdminSuscriptoresPage() {
                 </p>
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm text-slate-600">
-                  <thead className="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-500 uppercase tracking-wider">
-                    <tr>
-                      <th className="py-3.5 px-6">Fecha & Hora</th>
-                      <th className="py-3.5 px-6">Asunto</th>
-                      <th className="py-3.5 px-6">Destinatarios</th>
-                      <th className="py-3.5 px-6">Resultado</th>
-                      <th className="py-3.5 px-6">Emisor</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {logs.map((log) => (
-                      <tr key={log.id} className="hover:bg-slate-50/60 transition">
-                        <td className="py-4 px-6 text-xs text-slate-500">
+              <>
+                {/* Vista Mobile y Tablet en Cards */}
+                <div className="lg:hidden divide-y divide-slate-100">
+                  {logs.map((log) => (
+                    <article key={log.id} className="p-4 space-y-2.5 text-xs bg-white">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="font-bold text-slate-900 text-sm leading-snug">{log.subject}</p>
+                          {log.campaignTitle && (
+                            <p className="text-[11px] text-slate-400">{log.campaignTitle}</p>
+                          )}
+                        </div>
+                        <span className="text-[11px] text-slate-400 shrink-0">
                           {new Date(log.sentAt).toLocaleDateString('es-AR', {
                             day: '2-digit',
                             month: 'short',
-                            year: 'numeric',
                             hour: '2-digit',
                             minute: '2-digit',
                           })}
-                        </td>
-                        <td className="py-4 px-6">
-                          <div className="font-bold text-slate-900">{log.subject}</div>
-                          {log.campaignTitle && (
-                            <div className="text-xs text-slate-400">{log.campaignTitle}</div>
-                          )}
-                        </td>
-                        <td className="py-4 px-6 font-semibold text-slate-700">
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 border border-slate-100 px-3 py-2">
+                        <span className="font-semibold text-slate-700">
                           {log.recipientCount} suscriptores
-                        </td>
-                        <td className="py-4 px-6">
-                          <div className="flex items-center gap-2 text-xs">
-                            <span className="font-bold text-emerald-600">
-                              ✓ {log.successCount} exitosos
+                        </span>
+                        <div className="flex items-center gap-3">
+                          <span className="inline-flex items-center gap-1 font-bold text-emerald-600">
+                            <CheckCircle className="h-3.5 w-3.5" />
+                            <span>{log.successCount} exitosos</span>
+                          </span>
+                          {log.errorCount > 0 && (
+                            <span className="inline-flex items-center gap-1 font-bold text-rose-600">
+                              <XCircle className="h-3.5 w-3.5" />
+                              <span>{log.errorCount} errores</span>
                             </span>
-                            {log.errorCount > 0 && (
-                              <span className="font-bold text-rose-600">
-                                ✗ {log.errorCount} errores
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                        <td className="py-4 px-6 text-xs text-slate-500 font-mono">
-                          {log.sentBy}
-                        </td>
+                          )}
+                        </div>
+                      </div>
+
+                      <p className="text-[11px] text-slate-400 font-mono break-all">
+                        Emisor: {log.sentBy}
+                      </p>
+                    </article>
+                  ))}
+                </div>
+
+                {/* Vista Desktop en Tabla */}
+                <div className="hidden lg:block">
+                  <table className="w-full text-left text-sm text-slate-600">
+                    <thead className="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-500 uppercase tracking-wider">
+                      <tr>
+                        <th className="py-3.5 px-6">Fecha & Hora</th>
+                        <th className="py-3.5 px-6">Asunto</th>
+                        <th className="py-3.5 px-6">Destinatarios</th>
+                        <th className="py-3.5 px-6">Resultado</th>
+                        <th className="py-3.5 px-6">Emisor</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {logs.map((log) => (
+                        <tr key={log.id} className="hover:bg-slate-50/60 transition">
+                          <td className="py-4 px-6 text-xs text-slate-500">
+                            {new Date(log.sentAt).toLocaleDateString('es-AR', {
+                              day: '2-digit',
+                              month: 'short',
+                              year: 'numeric',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })}
+                          </td>
+                          <td className="py-4 px-6">
+                            <div className="font-bold text-slate-900">{log.subject}</div>
+                            {log.campaignTitle && (
+                              <div className="text-xs text-slate-400">{log.campaignTitle}</div>
+                            )}
+                          </td>
+                          <td className="py-4 px-6 font-semibold text-slate-700">
+                            {log.recipientCount} suscriptores
+                          </td>
+                          <td className="py-4 px-6">
+                            <div className="flex items-center gap-3 text-xs">
+                              <span className="inline-flex items-center gap-1 font-bold text-emerald-600">
+                                <CheckCircle className="h-3.5 w-3.5" />
+                                <span>{log.successCount} exitosos</span>
+                              </span>
+                              {log.errorCount > 0 && (
+                                <span className="inline-flex items-center gap-1 font-bold text-rose-600">
+                                  <XCircle className="h-3.5 w-3.5" />
+                                  <span>{log.errorCount} errores</span>
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="py-4 px-6 text-xs text-slate-500 font-mono">
+                            {log.sentBy}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </div>
         </div>

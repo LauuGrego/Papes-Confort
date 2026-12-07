@@ -1,5 +1,7 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { requireAuth, requireRole } from '../../middleware/auth';
+import { validateBody } from '../../middleware/validate';
+import { updateAdminOrderSchema, updateAdminOrderStatusSchema } from '../../schemas';
 import {
   ApiResponse,
   AdminOrderFilters,
@@ -7,6 +9,7 @@ import {
   OrderDetailDto,
   OrderStatus,
   PaymentMethod,
+  UpdateAdminOrderPayload,
   UserPayload,
   UserRole,
 } from '@papes-confort/shared';
@@ -15,6 +18,7 @@ import {
   getAdminOrders,
   confirmTransfer,
   updateAdminOrderStatus,
+  updateAdminOrderDetails,
   mapOrderToDetailDto,
 } from '../../services/order.service';
 
@@ -72,6 +76,15 @@ router.get('/:id', async (req: Request, res: Response, next: NextFunction) => {
       where: { id },
       include: {
         bankAccount: true,
+        customer: {
+          select: {
+            cuilCuit: true,
+            address: true,
+            city: true,
+            province: true,
+            postalCode: true,
+          },
+        },
         confirmedBy: { select: { id: true, name: true, email: true } },
         items: {
           include: {
@@ -100,32 +113,54 @@ router.get('/:id', async (req: Request, res: Response, next: NextFunction) => {
   }
 });
 
-// PATCH /api/admin/orders/:id/status
-router.patch('/:id/status', async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const user = req.user as UserPayload;
-    const { id } = req.params;
-    const { status } = req.body;
+// PATCH /api/admin/orders/:id (Actualizar datos de entrega y observaciones)
+router.patch(
+  '/:id',
+  validateBody(updateAdminOrderSchema),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { id } = req.params;
+      const updated = await updateAdminOrderDetails(id, req.body as UpdateAdminOrderPayload);
 
-    if (!status || !Object.values(OrderStatus).includes(status)) {
-      res.status(400).json({ success: false, error: 'Estado de orden inválido.' });
-      return;
+      res.json({
+        success: true,
+        data: updated,
+      } as ApiResponse<OrderDetailDto>);
+    } catch (error: any) {
+      if (error.statusCode) {
+        res.status(error.statusCode).json({ success: false, error: error.message });
+        return;
+      }
+      next(error);
     }
-
-    const updated = await updateAdminOrderStatus(id, status as OrderStatus, user.id);
-
-    res.json({
-      success: true,
-      data: updated,
-    } as ApiResponse<OrderDetailDto>);
-  } catch (error: any) {
-    if (error.statusCode) {
-      res.status(error.statusCode).json({ success: false, error: error.message });
-      return;
-    }
-    next(error);
   }
-});
+);
+
+// PATCH /api/admin/orders/:id/status
+router.patch(
+  '/:id/status',
+  validateBody(updateAdminOrderStatusSchema),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const user = req.user as UserPayload;
+      const { id } = req.params;
+      const { status, reason } = req.body as { status: OrderStatus; reason?: string };
+
+      const updated = await updateAdminOrderStatus(id, status, user.id, reason);
+
+      res.json({
+        success: true,
+        data: updated,
+      } as ApiResponse<OrderDetailDto>);
+    } catch (error: any) {
+      if (error.statusCode) {
+        res.status(error.statusCode).json({ success: false, error: error.message });
+        return;
+      }
+      next(error);
+    }
+  }
+);
 
 // POST /api/admin/orders/:id/confirm-transfer
 router.post('/:id/confirm-transfer', async (req: Request, res: Response, next: NextFunction) => {

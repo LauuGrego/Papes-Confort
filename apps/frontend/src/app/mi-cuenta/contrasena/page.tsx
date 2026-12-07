@@ -248,29 +248,31 @@ export default function SeguridadPage() {
       </div>
 
       {/* Tabs Selector */}
-      <div className="flex rounded-2xl bg-slate-100 p-1 mb-6">
+      <div className="grid grid-cols-2 rounded-2xl bg-slate-100 p-1 mb-6 gap-1">
         <button
+          type="button"
           onClick={() => handleTabSwitch('password')}
-          className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+          className={`flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 px-2 rounded-xl text-[11px] sm:text-xs font-bold transition-all cursor-pointer ${
             activeTab === 'password'
               ? 'bg-white text-brand-black shadow-sm'
               : 'text-slate-500 hover:text-brand-black'
           }`}
         >
-          <Lock className="h-3.5 w-3.5" />
-          <span>{hasNoExistingPassword ? 'Definir Contraseña' : 'Cambiar Contraseña'}</span>
+          <Lock className="h-3.5 w-3.5 shrink-0" />
+          <span className="truncate">{hasNoExistingPassword ? 'Definir Contraseña' : 'Cambiar Contraseña'}</span>
         </button>
 
         <button
+          type="button"
           onClick={() => handleTabSwitch('email')}
-          className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+          className={`flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 px-2 rounded-xl text-[11px] sm:text-xs font-bold transition-all cursor-pointer ${
             activeTab === 'email'
               ? 'bg-white text-brand-black shadow-sm'
               : 'text-slate-500 hover:text-brand-black'
           }`}
         >
-          <Mail className="h-3.5 w-3.5" />
-          <span>Cambiar Correo</span>
+          <Mail className="h-3.5 w-3.5 shrink-0" />
+          <span className="truncate">Cambiar Correo</span>
         </button>
       </div>
 
