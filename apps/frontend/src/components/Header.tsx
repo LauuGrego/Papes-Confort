@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -77,6 +77,7 @@ export default function Header() {
   const [brands, setBrands] = useState<Brand[]>([]);
   const [offers, setOffers] = useState<OfferDto[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   // Dropdown expansion states (in-place expand instead of navigating to catalog)
   const [showAllFamilies, setShowAllFamilies] = useState(false);
@@ -108,6 +109,11 @@ export default function Header() {
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
+    searchInputRef.current?.blur();
+    if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+    setMenuOpen(false);
     if (searchQuery.trim()) {
       router.push(`/catalogo?search=${encodeURIComponent(searchQuery.trim())}`);
     } else {
@@ -993,9 +999,17 @@ export default function Header() {
       <div className="border-t border-slate-100 bg-slate-50/50 py-2.5 px-4 sm:px-6">
         <div className="mx-auto max-w-2xl lg:max-w-3xl">
           <form onSubmit={handleSearch} className="relative flex items-center group w-full">
-            <Search className="absolute left-4 h-4.5 w-4.5 text-slate-400 group-focus-within:text-brand-red transition-colors pointer-events-none" />
+            <button
+              type="submit"
+              aria-label="Buscar productos"
+              className="absolute left-3 p-1 text-slate-400 group-focus-within:text-brand-red hover:text-brand-red transition-colors cursor-pointer"
+            >
+              <Search className="h-4.5 w-4.5" />
+            </button>
             <input
+              ref={searchInputRef}
               type="text"
+              enterKeyHint="search"
               placeholder="¿Qué estás buscando? Buscá por producto, marca o categoría..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
