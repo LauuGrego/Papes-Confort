@@ -171,12 +171,13 @@ export async function syncProductsFromGescom() {
       const venta = Number(row.AVenta) || 0;
       const listaLpor = row.ListaLpor !== null && row.ListaLpor !== undefined ? Number(row.ListaLpor) : 25;
 
-      // Artículos Outlet: precio de contado = ACostof + CUTI1% (fallback a AVenta si ACostof es 0). Resto: AVenta directo.
+      // Cálculo de precios (Outlet contado = ACostof + CUTI1%; lista real siempre desde AVenta)
       let basePrice =
         isOutletRubro && costof > 0
           ? Math.round(costof * (1 + cuti1 / 100) * 100) / 100
           : venta;
-      const listPrice = Math.round(basePrice * (1 + listaLpor / 100) * 100) / 100;
+      const realListBase = venta > 0 ? venta : basePrice;
+      const listPrice = Math.round(realListBase * (1 + listaLpor / 100) * 100) / 100;
       let discountPercent = 0;
       let productType: 'NORMAL' | 'OUTLET' | 'OFFER' = isOutletRubro ? 'OUTLET' : 'NORMAL';
       let offerEndDate: string | undefined = undefined;
