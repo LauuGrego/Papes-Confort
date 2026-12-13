@@ -106,8 +106,14 @@ async function buildCartDto(cart: {
       product.productFamily?.name?.toUpperCase()?.includes('OUTLET') ||
       (typeof product.specs === 'object' && product.specs !== null && String((product.specs as any).rubro || '').toLowerCase().includes('outlet'));
     const unitPrice = Number(item.unitPriceAtAdd);
+    const basePrice = Number(product.basePrice) || unitPrice;
+    const listPrice =
+      product.listPrice !== null && product.listPrice !== undefined && Number(product.listPrice) > 0
+        ? Number(product.listPrice)
+        : (basePrice > 0 ? Math.round(basePrice * 1.25 * 100) / 100 : unitPrice);
     const discount = Number(product.discountPercent) || 0;
-    const total = unitPrice * item.quantity;
+    const total = Math.round(unitPrice * item.quantity * 100) / 100;
+    const listTotal = Math.round(listPrice * item.quantity * 100) / 100;
 
     return {
       productId: item.productId,
@@ -117,13 +123,16 @@ async function buildCartDto(cart: {
       imageUrl,
       quantity: item.quantity,
       unitPrice,
+      listPrice,
       discount,
       total,
+      listTotal,
       isOutlet,
     };
   });
 
-  const subtotal = itemDtos.reduce((acc, item) => acc + item.total, 0);
+  const subtotal = Math.round(itemDtos.reduce((acc, item) => acc + item.total, 0) * 100) / 100;
+  const listSubtotal = Math.round(itemDtos.reduce((acc, item) => acc + item.listTotal, 0) * 100) / 100;
   const totalItems = itemDtos.reduce((acc, item) => acc + item.quantity, 0);
 
   return {
@@ -133,6 +142,7 @@ async function buildCartDto(cart: {
     status: cart.status,
     items: itemDtos,
     subtotal,
+    listSubtotal,
     totalItems,
   };
 }
@@ -181,7 +191,7 @@ export async function addItem(sessionId: string, productId: string, quantity: nu
   const listPrice =
     product.listPrice !== null && product.listPrice !== undefined && Number(product.listPrice) > 0
       ? Number(product.listPrice)
-      : (basePrice > 0 ? basePrice / 0.8 : basePrice);
+      : (basePrice > 0 ? Math.round(basePrice * 1.25 * 100) / 100 : basePrice);
   const isOffer = isProductOfferActive(product);
   const offerDiscount = isOffer ? (Number(product.discountPercent) || 0) : 0;
 
@@ -238,7 +248,7 @@ export async function updateQuantity(sessionId: string, productId: string, quant
   const listPrice =
     product.listPrice !== null && product.listPrice !== undefined && Number(product.listPrice) > 0
       ? Number(product.listPrice)
-      : (basePrice > 0 ? basePrice / 0.8 : basePrice);
+      : (basePrice > 0 ? Math.round(basePrice * 1.25 * 100) / 100 : basePrice);
   const isOffer = isProductOfferActive(product);
   const offerDiscount = isOffer ? (Number(product.discountPercent) || 0) : 0;
 

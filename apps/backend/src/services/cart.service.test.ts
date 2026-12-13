@@ -165,6 +165,8 @@ describe('CartService', () => {
             id: 'prod-1',
             name: 'Papel Premium',
             sku: 'SKU1',
+            basePrice: 1000,
+            listPrice: 1250,
             discountPercent: 10,
             brand: { name: 'Confort' },
             images: [{ isPrimary: true, url: 'http://img1' }],
@@ -178,6 +180,8 @@ describe('CartService', () => {
             id: 'prod-2',
             name: 'Rollo Cocina',
             sku: 'SKU2',
+            basePrice: 2000,
+            listPrice: 2500,
             discountPercent: 0,
             brand: { name: 'Confort' },
             images: [],
@@ -191,6 +195,7 @@ describe('CartService', () => {
       const result = await cartService.getCartDto('session-123');
 
       expect(result.subtotal).toBe(4000); // (1000 * 2) + (2000 * 1) = 4000
+      expect(result.listSubtotal).toBe(5000); // (1250 * 2) + (2500 * 1) = 5000
       expect(result.totalItems).toBe(3);  // 2 + 1 = 3
       expect(result.items[0]).toEqual({
         productId: 'prod-1',
@@ -200,8 +205,10 @@ describe('CartService', () => {
         imageUrl: 'http://img1',
         quantity: 2,
         unitPrice: 1000,
+        listPrice: 1250,
         discount: 10,
         total: 2000,
+        listTotal: 2500,
         isOutlet: false,
       });
     });

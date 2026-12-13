@@ -113,14 +113,17 @@ describe('CartStore (Zustand)', () => {
       imageUrl: 'url',
       quantity: 1,
       unitPrice: 500000,
+      listPrice: 625000,
       discount: 0,
       total: 500000,
+      listTotal: 625000,
     };
 
     useCartStore.setState({
       sessionId: 'session-original',
       items: [existingItem],
       subtotal: 500000,
+      listSubtotal: 625000,
       totalItems: 1,
       isLoading: false,
       error: null,
@@ -134,6 +137,7 @@ describe('CartStore (Zustand)', () => {
         status: 'ACTIVE',
         items: [],
         subtotal: 0,
+        listSubtotal: 0,
         totalItems: 0,
       },
     });

@@ -6,6 +6,7 @@ interface CartState {
   sessionId: string | null;
   items: CartItemDto[];
   subtotal: number;
+  listSubtotal: number;
   totalItems: number;
   isLoading: boolean;
   error: string | null;
@@ -20,6 +21,7 @@ export const useCartStore = create<CartState>((set, get) => ({
   sessionId: null,
   items: [],
   subtotal: 0,
+  listSubtotal: 0,
   totalItems: 0,
   isLoading: false,
   error: null,
@@ -31,8 +33,6 @@ export const useCartStore = create<CartState>((set, get) => ({
       const currentState = get();
       const serverItems = res.data.items || [];
 
-      // Si ya teníamos productos en memoria de una sesión activa y el servidor devuelve vacío con otro sessionId,
-      // conservamos el estado en memoria para evitar vaciado accidental por bloqueo de cookies cross-domain
       if (
         serverItems.length === 0 &&
         currentState.items.length > 0 &&
@@ -48,6 +48,7 @@ export const useCartStore = create<CartState>((set, get) => ({
         sessionId: res.data.sessionId || currentState.sessionId,
         items: serverItems,
         subtotal: res.data.subtotal,
+        listSubtotal: res.data.listSubtotal ?? res.data.subtotal,
         totalItems: res.data.totalItems,
         isLoading: false,
       });
@@ -67,6 +68,7 @@ export const useCartStore = create<CartState>((set, get) => ({
         sessionId: res.data.sessionId || get().sessionId,
         items: res.data.items,
         subtotal: res.data.subtotal,
+        listSubtotal: res.data.listSubtotal ?? res.data.subtotal,
         totalItems: res.data.totalItems,
         isLoading: false,
       });
@@ -88,6 +90,7 @@ export const useCartStore = create<CartState>((set, get) => ({
         sessionId: res.data.sessionId || get().sessionId,
         items: res.data.items,
         subtotal: res.data.subtotal,
+        listSubtotal: res.data.listSubtotal ?? res.data.subtotal,
         totalItems: res.data.totalItems,
         isLoading: false,
       });
@@ -108,6 +111,7 @@ export const useCartStore = create<CartState>((set, get) => ({
         sessionId: res.data.sessionId || get().sessionId,
         items: res.data.items,
         subtotal: res.data.subtotal,
+        listSubtotal: res.data.listSubtotal ?? res.data.subtotal,
         totalItems: res.data.totalItems,
         isLoading: false,
       });
@@ -128,6 +132,7 @@ export const useCartStore = create<CartState>((set, get) => ({
         sessionId: res.data.sessionId || get().sessionId,
         items: res.data.items,
         subtotal: res.data.subtotal,
+        listSubtotal: res.data.listSubtotal ?? res.data.subtotal,
         totalItems: res.data.totalItems,
         isLoading: false,
       });

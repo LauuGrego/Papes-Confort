@@ -15,7 +15,7 @@ import {
   ShieldCheck,
   ShoppingBag,
 } from 'lucide-react';
-import { CheckoutStep, CustomerDto } from '@papes-confort/shared';
+import { CheckoutStep, CustomerDto, PaymentMethod } from '@papes-confort/shared';
 import { useAuthStore } from '../../stores/auth';
 import { useCartStore } from '../../stores/cart';
 import { useCheckoutStore } from '../../stores/checkout';
@@ -27,8 +27,10 @@ import ReviewStep from '../../components/checkout/ReviewStep';
 export default function CheckoutPage() {
   const router = useRouter();
   const { isAuthenticated, hasHydrated, setCustomer, clearAuth } = useAuthStore();
-  const { items, subtotal, totalItems, isLoading: cartLoading, load: loadCart } = useCartStore();
-  const { step, setStep } = useCheckoutStore();
+  const { items, subtotal, listSubtotal, totalItems, isLoading: cartLoading, load: loadCart } = useCartStore();
+  const { step, setStep, paymentMethod } = useCheckoutStore();
+  const isCardPayment = paymentMethod === PaymentMethod.CARD;
+  const activeSubtotal = isCardPayment ? (listSubtotal > 0 ? listSubtotal : subtotal) : subtotal;
 
   const [completedSteps, setCompletedSteps] = useState<Set<CheckoutStep>>(new Set());
   const [sessionVerified, setSessionVerified] = useState(false);
@@ -250,24 +252,29 @@ export default function CheckoutPage() {
 
             {/* Lista resumida de ítems */}
             <div className="divide-y divide-slate-100 max-h-60 overflow-y-auto pr-1">
-              {items.map((item) => (
-                <div key={item.productId} className="py-2.5 flex items-center justify-between text-xs">
-                  <div className="min-w-0 pr-2">
-                    <p className="font-semibold text-slate-900 truncate">{item.productName}</p>
-                    <p className="text-slate-400 text-[11px]">Cant: {item.quantity}</p>
+              {items.map((item) => {
+                const displayItemTotal = isCardPayment ? (item.listTotal ?? item.total) : item.total;
+                return (
+                  <div key={item.productId} className="py-2.5 flex items-center justify-between text-xs">
+                    <div className="min-w-0 pr-2">
+                      <p className="font-semibold text-slate-900 truncate">{item.productName}</p>
+                      <p className="text-slate-400 text-[11px]">Cant: {item.quantity}</p>
+                    </div>
+                    <span className="font-bold text-slate-900 shrink-0">
+                      {formatPrice(displayItemTotal)}
+                    </span>
                   </div>
-                  <span className="font-bold text-slate-900 shrink-0">
-                    {formatPrice(item.total)}
-                  </span>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
             {/* Totales */}
             <div className="border-t border-slate-100 pt-4 space-y-2 text-xs">
               <div className="flex justify-between text-slate-600">
-                <span>Subtotal:</span>
-                <span className="font-semibold text-slate-900">{formatPrice(subtotal)}</span>
+                <span>
+                  {isCardPayment ? 'Subtotal (precio de lista):' : 'Subtotal (transferencia):'}
+                </span>
+                <span className="font-semibold text-slate-900">{formatPrice(activeSubtotal)}</span>
               </div>
               <div className="flex justify-between text-slate-600">
                 <span>Envío:</span>
@@ -275,8 +282,13 @@ export default function CheckoutPage() {
               </div>
               <div className="border-t border-slate-200/80 pt-3 flex justify-between text-base font-extrabold text-slate-900">
                 <span>Total Estimado:</span>
-                <span className="text-brand-red">{formatPrice(subtotal)}</span>
+                <span className="text-brand-red">{formatPrice(activeSubtotal)}</span>
               </div>
+              <p className="text-[11px] text-slate-500">
+                {isCardPayment
+                  ? 'Abonando con tarjeta de débito o crédito se toma el precio de lista.'
+                  : 'Precio contado / transferencia. Con tarjeta se aplica el precio de lista.'}
+              </p>
             </div>
 
             {/* Badge de Confianza */}

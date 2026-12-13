@@ -7,7 +7,9 @@ import { useCartStore } from '../../stores/cart';
 import { fetchApi, ONLINE_PURCHASES_ENABLED } from '../../lib/api';
 
 export default function CarritoPage() {
-  const { items, subtotal, totalItems, isLoading, error, load, updateQuantity, removeItem } = useCartStore();
+  const { items, subtotal, listSubtotal, totalItems, isLoading, error, load, updateQuantity, removeItem } = useCartStore();
+  const hasOutletItems = items.some((item) => item.isOutlet);
+  const effectiveListSubtotal = listSubtotal > 0 ? listSubtotal : subtotal;
   const [whatsappNumber, setWhatsappNumber] = useState('5493445454261'); // Fallback por defecto
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -143,9 +145,12 @@ export default function CarritoPage() {
                 currency: 'ARS',
               }).format(itemUnitPrice);
               const originalUnitPrice =
-                !item.isOutlet && item.discount > 0 && item.discount < 100
+                item.listPrice && item.listPrice > item.unitPrice
+                  ? item.listPrice
+                  : !item.isOutlet && item.discount > 0 && item.discount < 100
                   ? item.unitPrice / (1 - item.discount / 100)
                   : item.unitPrice;
+              const showCrossedPrice = originalUnitPrice > item.unitPrice;
 
               return (
                 <div
@@ -168,17 +173,17 @@ export default function CarritoPage() {
                       <p className="text-xs text-slate-500 mt-0.5">
                         Marca: <span className="font-semibold">{item.brand}</span> | SKU: <span className="font-mono">{item.sku}</span>
                       </p>
-                      <div className="flex items-center gap-2 mt-1.5">
+                      <div className="flex flex-wrap items-center gap-2 mt-1.5">
                         <span className="font-extrabold text-brand-red">{formattedPrice}</span>
+                        {showCrossedPrice && (
+                          <span className="text-xs text-slate-400 line-through">
+                            {new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(originalUnitPrice)}
+                          </span>
+                        )}
                         {!item.isOutlet && item.discount > 0 && (
-                          <>
-                            <span className="text-xs text-slate-400 line-through">
-                              {new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(originalUnitPrice)}
-                            </span>
-                            <span className="text-[10px] font-bold text-white bg-green-500 px-1.5 py-0.5 rounded">
-                              {item.discount}% OFF
-                            </span>
-                          </>
+                          <span className="text-[10px] font-bold text-white bg-green-500 px-1.5 py-0.5 rounded">
+                            {item.discount}% OFF
+                          </span>
                         )}
                         {item.isOutlet && (
                           <span className="text-[10px] font-bold text-white bg-brand-navy px-2 py-0.5 rounded shadow-2xs">
@@ -249,14 +254,27 @@ export default function CarritoPage() {
               </div>
             </div>
 
-            <div className="flex justify-between font-extrabold text-lg py-6">
-              <span>Total Estimado</span>
-              <span className="text-brand-red">
-                {new Intl.NumberFormat('es-AR', {
-                  style: 'currency',
-                  currency: 'ARS',
-                }).format(subtotal)}
-              </span>
+            <div className="py-5 space-y-2">
+              <div className="flex justify-between font-extrabold text-lg">
+                <span>Transferencia / Efectivo</span>
+                <span className="text-brand-red">
+                  {new Intl.NumberFormat('es-AR', {
+                    style: 'currency',
+                    currency: 'ARS',
+                  }).format(subtotal)}
+                </span>
+              </div>
+              {!hasOutletItems && effectiveListSubtotal > subtotal && (
+                <div className="flex justify-between text-xs font-semibold text-slate-600">
+                  <span>Tarjeta débito / crédito (lista)</span>
+                  <span className="font-bold text-slate-900">
+                    {new Intl.NumberFormat('es-AR', {
+                      style: 'currency',
+                      currency: 'ARS',
+                    }).format(effectiveListSubtotal)}
+                  </span>
+                </div>
+              )}
             </div>
 
             {ONLINE_PURCHASES_ENABLED ? (
