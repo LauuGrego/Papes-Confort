@@ -5,10 +5,32 @@ import {
   restoreStockAndCancel,
   updateAdminOrderStatus,
   updateAdminOrderDetails,
+  createOrderFromCart,
 } from '../order.service';
 import { OrderStatus, PaymentMethod, PaymentResult, ShippingType } from '@papes-confort/shared';
 import { prisma } from '@papes-confort/database';
 import { sendCustomerOrderUpdatedEmail } from '../email.service';
+import { getOrCreateCart, getCartWithItems } from '../cart.service';
+import { createMobbexCheckout } from '../mobbex.service';
+
+vi.mock('../cart.service', () => ({
+  getOrCreateCart: vi.fn(),
+  getCartWithItems: vi.fn(),
+}));
+
+vi.mock('../mobbex.service', () => ({
+  createMobbexCheckout: vi.fn(),
+}));
+
+vi.mock('../../config/env', () => ({
+  env: {
+    MOBBEX_API_KEY: 'test-api-key',
+    MOBBEX_ACCESS_TOKEN: 'test-access-token',
+    MOBBEX_TIMEOUT_MINUTES: 15,
+    CORS_ORIGIN: 'https://papesconfort.com.ar',
+    PORT: 4000,
+  },
+}));
 
 vi.mock('@papes-confort/database', () => ({
   prisma: {
@@ -541,6 +563,152 @@ describe('Order Service', () => {
       });
 
       expect(sendCustomerOrderUpdatedEmail).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('createOrderFromCart payment method pricing', () => {
+    const mockCustomer: any = {
+      id: 'cust-1',
+      name: 'Juan Perez',
+      email: 'juan@test.com',
+      phone: '3445123456',
+      cuilCuit: '20-12345678-9',
+    };
+
+    const mockCartItems: any[] = [
+      {
+        productId: 'prod-1',
+        quantity: 2,
+        unitPriceAtAdd: 100000,
+        product: {
+          id: 'prod-1',
+          name: 'Heladera Inverter',
+          sku: 'HEL-001',
+          basePrice: 100000,
+          listPrice: 125000,
+          discountPercent: 0,
+          productType: 'NORMAL',
+          stock: 5,
+          isActive: true,
+          deletedAt: null,
+          specs: {},
+          productFamily: { slug: 'heladeras', name: 'Heladeras' },
+          images: [],
+        },
+      },
+    ];
+
+    beforeEach(() => {
+      vi.clearAllMocks();
+      vi.mocked(getOrCreateCart).mockResolvedValue({ id: 'cart-1' } as any);
+      vi.mocked(getCartWithItems).mockResolvedValue(mockCartItems);
+      (prisma.setting.findUnique as any).mockResolvedValue(null);
+      (prisma.bankAccount.findFirst as any).mockResolvedValue(null);
+    });
+
+    it('should charge listPrice (precio tachado) when paying with CARD (debit/credit)', async () => {
+      let capturedOrderData: any = null;
+      let capturedItemsData: any = null;
+
+      (prisma.$transaction as any).mockImplementation(async (cb: any) =>
+        cb({
+          product: {
+            updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+          },
+          order: {
+            create: vi.fn().mockImplementation(async ({ data }: any) => {
+              capturedOrderData = data;
+              return { id: 'ord-card-1', ...data, createdAt: new Date(), updatedAt: new Date() };
+            }),
+          },
+          orderItem: {
+            createMany: vi.fn().mockImplementation(async ({ data }: any) => {
+              capturedItemsData = data;
+              return { count: data.length };
+            }),
+            findMany: vi.fn().mockImplementation(async () =>
+              capturedItemsData.map((it: any, idx: number) => ({ id: `oi-${idx}`, ...it }))
+            ),
+          },
+          cartItem: { deleteMany: vi.fn() },
+          cart: { update: vi.fn() },
+        })
+      );
+
+      vi.mocked(createMobbexCheckout).mockResolvedValue({
+        checkoutId: 'chk-1',
+        url: 'https://mobbex.com/p/checkout/chk-1',
+      });
+      (prisma.order.update as any).mockImplementation(async ({ data }: any) => ({
+        id: 'ord-card-1',
+        ...capturedOrderData,
+        ...data,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      }));
+
+      const res = await createOrderFromCart(mockCustomer, 'sess-1', {
+        paymentMethod: PaymentMethod.CARD,
+        shippingType: ShippingType.LOCAL_FREE,
+        shippingAddress: 'Retiro en Sucursal',
+        shippingCity: 'Basavilbaso',
+        shippingPostalCode: '3170',
+        customerPhone: '3445123456',
+      });
+
+      expect(Number(capturedOrderData.subtotal)).toBe(250000); // 125000 * 2 (listPrice)
+      expect(Number(capturedOrderData.total)).toBe(250000);
+      expect(Number(capturedItemsData[0].unitPrice)).toBe(125000);
+      expect(res.order.total).toBe(250000);
+      expect(createMobbexCheckout).toHaveBeenCalledWith(
+        expect.objectContaining({
+          order: expect.objectContaining({ total: capturedOrderData.total }),
+        })
+      );
+    });
+
+    it('should charge cash/transfer price (basePrice) when paying with TRANSFER', async () => {
+      let capturedOrderData: any = null;
+      let capturedItemsData: any = null;
+
+      (prisma.$transaction as any).mockImplementation(async (cb: any) =>
+        cb({
+          product: {
+            updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+          },
+          order: {
+            create: vi.fn().mockImplementation(async ({ data }: any) => {
+              capturedOrderData = data;
+              return { id: 'ord-trf-1', ...data, createdAt: new Date(), updatedAt: new Date() };
+            }),
+          },
+          orderItem: {
+            createMany: vi.fn().mockImplementation(async ({ data }: any) => {
+              capturedItemsData = data;
+              return { count: data.length };
+            }),
+            findMany: vi.fn().mockImplementation(async () =>
+              capturedItemsData.map((it: any, idx: number) => ({ id: `oi-${idx}`, ...it }))
+            ),
+          },
+          cartItem: { deleteMany: vi.fn() },
+          cart: { update: vi.fn() },
+        })
+      );
+
+      const res = await createOrderFromCart(mockCustomer, 'sess-1', {
+        paymentMethod: PaymentMethod.TRANSFER,
+        shippingType: ShippingType.LOCAL_FREE,
+        shippingAddress: 'Retiro en Sucursal',
+        shippingCity: 'Basavilbaso',
+        shippingPostalCode: '3170',
+        customerPhone: '3445123456',
+      });
+
+      expect(Number(capturedOrderData.subtotal)).toBe(200000); // 100000 * 2 (basePrice)
+      expect(Number(capturedOrderData.total)).toBe(200000);
+      expect(Number(capturedItemsData[0].unitPrice)).toBe(100000);
+      expect(res.order.total).toBe(200000);
     });
   });
 });

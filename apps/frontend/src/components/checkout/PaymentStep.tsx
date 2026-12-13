@@ -14,8 +14,12 @@ interface PaymentStepProps {
 
 export default function PaymentStep({ onComplete, onBack }: PaymentStepProps) {
   const { paymentMethod, setPaymentMethod, setStep } = useCheckoutStore();
-  const { items } = useCartStore();
+  const { items, subtotal, listSubtotal } = useCartStore();
   const hasOutletItems = items.some((item) => item.isOutlet);
+  const effectiveListSubtotal = listSubtotal > 0 ? listSubtotal : subtotal;
+  const transferSavings = Math.max(0, effectiveListSubtotal - subtotal);
+  const formatPrice = (val: number) =>
+    new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(val);
   const [instructions, setInstructions] = useState<string>(
     'Aboná mediante transferencia y compartinos tu comprobante para procesar el pedido.'
   );
@@ -115,6 +119,18 @@ export default function PaymentStep({ onComplete, onBack }: PaymentStepProps) {
               <p className="text-xs text-slate-500 leading-relaxed">
                 Te brindamos los datos de nuestra cuenta bancaria oficial para que transfieras desde tu banco o billetera virtual.
               </p>
+
+              <div className="mt-3 pt-2.5 border-t border-slate-100 space-y-0.5">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-[11px] font-semibold text-slate-500">Precio contado / transferencia</span>
+                  <span className="text-base font-black text-brand-red">{formatPrice(subtotal)}</span>
+                </div>
+                {transferSavings > 0 && (
+                  <p className="text-[11px] font-bold text-emerald-700 text-right">
+                    Ahorrás {formatPrice(transferSavings)} respecto al precio de lista
+                  </p>
+                )}
+              </div>
             </div>
 
             <div className="mt-4 pt-3 border-t border-slate-100 flex items-center gap-2 text-[11px] text-amber-700 font-semibold">
@@ -179,8 +195,19 @@ export default function PaymentStep({ onComplete, onBack }: PaymentStepProps) {
                 </div>
               </div>
               <p className="text-xs text-slate-500 leading-relaxed">
-                Pagos en cuotas y acreditación instantánea con Visa, Mastercard, Cabal y tarjetas bancarias.
+                Pagos en cuotas y acreditación instantánea con Visa, Mastercard, Cabal y tarjetas bancarias. Se aplica el <strong>precio de lista</strong>.
               </p>
+
+              {!hasOutletItems && (
+                <div className="mt-3 pt-2.5 border-t border-slate-100 space-y-0.5">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-slate-500">Precio de lista</span>
+                    <span className="text-base font-black text-slate-900">
+                      {formatPrice(effectiveListSubtotal)}
+                    </span>
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="mt-4 pt-3 border-t border-slate-100 flex items-center gap-2 text-[11px] font-semibold">

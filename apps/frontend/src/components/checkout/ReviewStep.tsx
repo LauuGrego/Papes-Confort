@@ -15,7 +15,7 @@ interface ReviewStepProps {
 export default function ReviewStep({ onBack }: ReviewStepProps) {
   const router = useRouter();
   const { shipping, paymentMethod, reset } = useCheckoutStore();
-  const { items, subtotal, totalItems, clear: clearCart } = useCartStore();
+  const { items, subtotal, listSubtotal, totalItems, clear: clearCart } = useCartStore();
 
   const [shippingCost, setShippingCost] = useState<number>(0);
   const [submitting, setSubmitting] = useState(false);
@@ -33,7 +33,9 @@ export default function ReviewStep({ onBack }: ReviewStepProps) {
     }
   }, [shipping.shippingType]);
 
-  const total = subtotal + shippingCost;
+  const isCardPayment = paymentMethod === PaymentMethod.CARD;
+  const activeSubtotal = isCardPayment ? (listSubtotal > 0 ? listSubtotal : subtotal) : subtotal;
+  const total = activeSubtotal + shippingCost;
 
   const formatPrice = (val: number) =>
     new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(val);
@@ -165,38 +167,48 @@ export default function ReviewStep({ onBack }: ReviewStepProps) {
         </h4>
 
         <div className="divide-y divide-slate-100 rounded-2xl border border-slate-100 bg-white overflow-hidden">
-          {items.map((item) => (
-            <div key={item.productId} className="flex items-center justify-between p-3.5 gap-4">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="h-12 w-12 shrink-0 rounded-lg border border-slate-100 bg-slate-50 flex items-center justify-center p-1">
-                  <img
-                    src={item.imageUrl || '/images/logo/isotipo.svg'}
-                    alt={item.productName}
-                    className="max-h-full max-w-full object-contain"
-                  />
+          {items.map((item) => {
+            const displayItemTotal = isCardPayment ? (item.listTotal ?? item.total) : item.total;
+            return (
+              <div key={item.productId} className="flex items-center justify-between p-3.5 gap-4">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="h-12 w-12 shrink-0 rounded-lg border border-slate-100 bg-slate-50 flex items-center justify-center p-1">
+                    <img
+                      src={item.imageUrl || '/images/logo/isotipo.svg'}
+                      alt={item.productName}
+                      className="max-h-full max-w-full object-contain"
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-slate-900 truncate">{item.productName}</p>
+                    <p className="text-[10px] text-slate-400 font-mono">
+                      SKU: {item.sku} • Cant: {item.quantity}
+                    </p>
+                  </div>
                 </div>
-                <div className="min-w-0">
-                  <p className="text-xs font-bold text-slate-900 truncate">{item.productName}</p>
-                  <p className="text-[10px] text-slate-400 font-mono">
-                    SKU: {item.sku} • Cant: {item.quantity}
-                  </p>
+                <div className="text-right shrink-0">
+                  <span className="text-xs font-extrabold text-slate-900 block">
+                    {formatPrice(displayItemTotal)}
+                  </span>
+                  <span className="text-[10px] text-slate-400">
+                    {isCardPayment ? 'Precio de lista' : 'Precio contado'}
+                  </span>
                 </div>
               </div>
-              <div className="text-right shrink-0">
-                <span className="text-xs font-extrabold text-slate-900">
-                  {formatPrice(item.total)}
-                </span>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 
       {/* Desglose de Totales */}
       <div className="rounded-2xl bg-slate-50 border border-slate-100 p-4 space-y-2.5 text-xs">
         <div className="flex justify-between text-slate-600">
-          <span>Subtotal productos:</span>
-          <span className="font-semibold text-slate-900">{formatPrice(subtotal)}</span>
+          <span>
+            {isCardPayment
+              ? 'Subtotal productos (precio de lista):'
+              : 'Subtotal productos (precio transferencia):'}
+          </span>
+          <span className="font-semibold text-slate-900">{formatPrice(activeSubtotal)}</span>
         </div>
 
         <div className="flex justify-between text-slate-600">

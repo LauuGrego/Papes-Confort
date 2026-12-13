@@ -241,12 +241,16 @@ export async function createOrderFromCart(
     const isOffer = isProductOfferActive(product);
     const offerDiscount = isOffer ? (Number(product.discountPercent) || 0) : 0;
 
-    // Para productos de oferta activa sincronizada desde GesCom, el precio final es el precio base (PPRELIS)
-    const unitPrice = isOffer && basePrice < listPrice
-      ? basePrice
-      : (offerDiscount > 0 ? listPrice * (1 - offerDiscount / 100) : basePrice);
-    const itemTotal = unitPrice * item.quantity;
-    calculatedSubtotal += itemTotal;
+    // Transferencia usa precio contado/oferta; tarjeta (débito o crédito) usa precio de lista (tachado)
+    const transferUnitPrice =
+      isOffer && basePrice < listPrice
+        ? basePrice
+        : (offerDiscount > 0 ? listPrice * (1 - offerDiscount / 100) : basePrice);
+    const isCardPayment = payload.paymentMethod === 'CARD';
+    const unitPrice = isCardPayment ? listPrice : transferUnitPrice;
+    const appliedDiscountPercent = isCardPayment ? 0 : offerDiscount;
+    const itemTotal = Math.round(unitPrice * item.quantity * 100) / 100;
+    calculatedSubtotal = Math.round((calculatedSubtotal + itemTotal) * 100) / 100;
 
     verifiedItems.push({
       productId: product.id,
@@ -254,7 +258,7 @@ export async function createOrderFromCart(
       sku: product.sku,
       quantity: item.quantity,
       unitPrice,
-      discountPercent: offerDiscount,
+      discountPercent: appliedDiscountPercent,
       total: itemTotal,
       product,
     });

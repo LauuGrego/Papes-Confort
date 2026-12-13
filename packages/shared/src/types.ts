@@ -137,7 +137,8 @@ export interface CartDto {
   customerId?: string | null;
   status: CartStatus;
   items: CartItemDto[];
-  subtotal: number;       // Campo computado: sum(item.total)
+  subtotal: number;       // Subtotal contado / transferencia: sum(item.total)
+  listSubtotal: number;   // Subtotal precio de lista (tarjeta): sum(item.listTotal)
   totalItems: number;
 }
 
@@ -148,9 +149,11 @@ export interface CartItemDto {
   sku: string;
   imageUrl: string | null;
   quantity: number;
-  unitPrice: number;      // Precio base del producto al agregarlo
-  discount: number;       // Descuento al agregarlo
-  total: number;          // Campo computado: (unitPrice * (1 - discount / 100)) * quantity
+  unitPrice: number;      // Precio contado / transferencia por unidad
+  listPrice: number;      // Precio de lista (tarjeta) por unidad
+  discount: number;       // Descuento aplicado sobre lista
+  total: number;          // Total contado / transferencia: unitPrice * quantity
+  listTotal: number;      // Total precio de lista (tarjeta): listPrice * quantity
   isOutlet?: boolean;     // Indica si pertenece al rubro Outlet
 }
 
