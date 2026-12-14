@@ -150,6 +150,103 @@ export async function mapProductToDto(product: any, safetyStock?: number): Promi
   };
 }
 
+// Normalización y relevancia de búsqueda
+function normalizeSearchText(value: string): string {
+  return value
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+}
+
+function getSearchTermVariants(rawToken: string): string[] {
+  const token = rawToken.trim().toLowerCase();
+  if (!token) return [];
+  const variants = new Set<string>([token]);
+
+  if (token.length >= 6 && /(?:[rlndsz])es$/i.test(token)) {
+    variants.add(token.slice(0, -2));
+  } else if (token.length >= 5 && token.endsWith('s') && !token.endsWith('ss')) {
+    variants.add(token.slice(0, -1));
+  }
+
+  return Array.from(variants);
+}
+
+function buildSearchConditions(rawSearch: string, includeDescription: boolean): any[] {
+  const tokens = rawSearch
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+
+  return tokens.map((token) => {
+    const variants = getSearchTermVariants(token);
+    const fieldMatches: any[] = [];
+
+    for (const variant of variants) {
+      fieldMatches.push(
+        { name: { contains: variant, mode: 'insensitive' } },
+        { sku: { contains: variant, mode: 'insensitive' } },
+        { brand: { name: { contains: variant, mode: 'insensitive' } } },
+        { productFamily: { name: { contains: variant, mode: 'insensitive' } } },
+        { productCategory: { name: { contains: variant, mode: 'insensitive' } } }
+      );
+      if (includeDescription) {
+        fieldMatches.push({ description: { contains: variant, mode: 'insensitive' } });
+      }
+    }
+
+    return { OR: fieldMatches };
+  });
+}
+
+function computeSearchRelevanceScore(product: any, rawSearch: string): number {
+  const fullQuery = normalizeSearchText(rawSearch);
+  const tokens = rawSearch
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((t) => getSearchTermVariants(t).map(normalizeSearchText));
+
+  const name = normalizeSearchText(product.name || '');
+  const sku = normalizeSearchText(product.sku || '');
+  const brand = normalizeSearchText(product.brand?.name || '');
+  const family = normalizeSearchText(product.productFamily?.name || '');
+  const category = normalizeSearchText(product.productCategory?.name || '');
+
+  let score = 0;
+
+  if (sku === fullQuery) score += 200;
+  else if (sku.startsWith(fullQuery)) score += 120;
+
+  if (name === fullQuery) score += 180;
+  else if (name.startsWith(fullQuery)) score += 120;
+  else if (name.includes(fullQuery)) score += 80;
+
+  let allTokensInName = tokens.length > 0;
+  for (const variants of tokens) {
+    const inName = variants.some((v) => name.includes(v));
+    const startsName = variants.some((v) => name.startsWith(v) || name.includes(` ${v}`));
+    const inCategory = variants.some((v) => category.includes(v));
+    const inFamily = variants.some((v) => family.includes(v));
+    const inBrand = variants.some((v) => brand.includes(v));
+    const inSku = variants.some((v) => sku.includes(v));
+
+    if (!inName) allTokensInName = false;
+    if (startsName) score += 50;
+    else if (inName) score += 35;
+
+    if (inCategory) score += 25;
+    if (inFamily) score += 20;
+    if (inBrand) score += 15;
+    if (inSku) score += 30;
+  }
+
+  if (allTokensInName) score += 40;
+
+  return score;
+}
+
 export async function getProducts(params: {
   page?: number;
   limit?: number;
@@ -171,25 +268,25 @@ export async function getProducts(params: {
 
   const safetyStock = 0; // Se desactiva el stock de seguridad para mostrar siempre el stock real
 
-  const where: any = {
+  const baseWhere: any = {
     isActive: true,
     deletedAt: null,
     stock: { gt: safetyStock },
   };
 
   if (params.brandId) {
-    where.brandId = params.brandId;
+    baseWhere.brandId = params.brandId;
   }
 
   if (params.categoryId) {
-    where.productCategoryId = params.categoryId;
+    baseWhere.productCategoryId = params.categoryId;
   }
 
-  const andConditions: any[] = [];
+  const baseAndConditions: any[] = [];
 
   if (params.typeSlug) {
     if (params.typeSlug.toLowerCase() === 'outlet') {
-      andConditions.push({
+      baseAndConditions.push({
         OR: [
           { productFamily: { slug: 'outlet' } },
           { productFamily: { name: { equals: 'OUTLET', mode: 'insensitive' } } },
@@ -197,7 +294,7 @@ export async function getProducts(params: {
         ],
       });
     } else {
-      where.productFamily = {
+      baseWhere.productFamily = {
         slug: params.typeSlug,
       };
     }
@@ -216,7 +313,7 @@ export async function getProducts(params: {
       day: '2-digit',
     }).format(new Date());
 
-    andConditions.push({
+    baseAndConditions.push({
       productType: 'OFFER',
       discountPercent: { gt: 0 },
       specs: {
@@ -230,45 +327,38 @@ export async function getProducts(params: {
     });
   } else {
     if (params.productType) {
-      where.productType = params.productType;
+      baseWhere.productType = params.productType;
     }
 
     if (params.offerId) {
-      where.offers = { some: { offerId: params.offerId } };
+      baseWhere.offers = { some: { offerId: params.offerId } };
     } else if (params.offerSlug) {
-      where.offers = { some: { offer: { slug: params.offerSlug } } };
+      baseWhere.offers = { some: { offer: { slug: params.offerSlug } } };
     }
   }
 
   if (params.minPrice !== undefined && !isNaN(params.minPrice)) {
-    where.basePrice = { ...(where.basePrice || {}), gte: params.minPrice };
+    baseWhere.basePrice = { ...(baseWhere.basePrice || {}), gte: params.minPrice };
   }
 
   if (params.maxPrice !== undefined && !isNaN(params.maxPrice)) {
-    where.basePrice = { ...(where.basePrice || {}), lte: params.maxPrice };
+    baseWhere.basePrice = { ...(baseWhere.basePrice || {}), lte: params.maxPrice };
   }
 
   if (params.inStock) {
-    where.stock = { gt: 0 };
+    baseWhere.stock = { gt: 0 };
   }
 
-  if (params.search) {
-    const searchTerm = params.search.toLowerCase();
-    andConditions.push({
-      OR: [
-        { name: { contains: searchTerm, mode: 'insensitive' } },
-        { sku: { contains: searchTerm, mode: 'insensitive' } },
-        { description: { contains: searchTerm, mode: 'insensitive' } },
-        { brand: { name: { contains: searchTerm, mode: 'insensitive' } } },
-        { productFamily: { name: { contains: searchTerm, mode: 'insensitive' } } },
-        { productCategory: { name: { contains: searchTerm, mode: 'insensitive' } } },
-      ],
-    });
-  }
+  const trimmedSearch = params.search?.trim() || '';
+  const shouldRankByRelevance = Boolean(trimmedSearch) && (!params.sort || params.sort === 'relevance');
 
-  if (andConditions.length > 0) {
-    where.AND = andConditions;
-  }
+  const buildWhere = (includeDescription: boolean) => {
+    const andConditions = [...baseAndConditions];
+    if (trimmedSearch) {
+      andConditions.push(...buildSearchConditions(trimmedSearch, includeDescription));
+    }
+    return andConditions.length > 0 ? { ...baseWhere, AND: andConditions } : { ...baseWhere };
+  };
 
   let orderBy: any = { name: 'asc' };
   if (params.sort === 'price_asc') {
@@ -282,27 +372,72 @@ export async function getProducts(params: {
   } else if (params.sort === 'name_desc') {
     orderBy = { name: 'desc' };
   } else {
-    // Por defecto (name_asc, relevance o sin sort): orden alfabético A-Z
     orderBy = { name: 'asc' };
   }
 
-  const [items, total] = await Promise.all([
-    prisma.product.findMany({
-      where,
-      include: {
-        brand: true,
-        productFamily: true,
-        productCategory: true,
-        images: {
-          orderBy: { sortOrder: 'asc' },
-        },
-      },
-      skip,
-      take: limit,
-      orderBy,
-    }),
-    prisma.product.count({ where }),
-  ]);
+  const includeRelations = {
+    brand: true,
+    productFamily: true,
+    productCategory: true,
+    images: {
+      orderBy: { sortOrder: 'asc' as const },
+    },
+  };
+
+  let items: any[] = [];
+  let total = 0;
+
+  if (shouldRankByRelevance) {
+    let candidates = await prisma.product.findMany({
+      where: buildWhere(false),
+      include: includeRelations,
+      orderBy: { name: 'asc' },
+    });
+
+    if (candidates.length === 0) {
+      candidates = await prisma.product.findMany({
+        where: buildWhere(true),
+        include: includeRelations,
+        orderBy: { name: 'asc' },
+      });
+    }
+
+    candidates.sort((a, b) => {
+      const scoreDiff =
+        computeSearchRelevanceScore(b, trimmedSearch) - computeSearchRelevanceScore(a, trimmedSearch);
+      if (scoreDiff !== 0) return scoreDiff;
+      return String(a.name || '').localeCompare(String(b.name || ''), 'es');
+    });
+
+    total = candidates.length;
+    items = candidates.slice(skip, skip + limit);
+  } else {
+    let where = buildWhere(false);
+    [items, total] = await Promise.all([
+      prisma.product.findMany({
+        where,
+        include: includeRelations,
+        skip,
+        take: limit,
+        orderBy,
+      }),
+      prisma.product.count({ where }),
+    ]);
+
+    if (trimmedSearch && total === 0) {
+      where = buildWhere(true);
+      [items, total] = await Promise.all([
+        prisma.product.findMany({
+          where,
+          include: includeRelations,
+          skip,
+          take: limit,
+          orderBy,
+        }),
+        prisma.product.count({ where }),
+      ]);
+    }
+  }
 
   const dtos = await Promise.all(items.map(item => mapProductToDto(item, safetyStock)));
 

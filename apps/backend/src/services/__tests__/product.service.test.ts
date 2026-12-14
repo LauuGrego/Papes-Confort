@@ -172,4 +172,67 @@ describe('ProductService - getProducts sorting and offer filters', () => {
       })
     );
   });
+
+  it('no incluye description en la búsqueda principal cuando existen coincidencias en nombre/categoría y ordena por relevancia', async () => {
+    const turboProduct: any = {
+      id: 'p-turbo',
+      sku: '0201360',
+      gescomId: 1,
+      barcode: null,
+      gescomName: 'TURBO 12" DIF AIRE ROTATIVO',
+      name: 'TURBO 12" DIF AIRE ROTATIVO',
+      slug: 'turbo-12',
+      description: 'Turbo compacto',
+      basePrice: 44900,
+      listPrice: 56125,
+      discountPercent: 0,
+      productType: 'NORMAL',
+      stock: 5,
+      isActive: true,
+      warrantyMonths: null,
+      weightKg: null,
+      dimensions: null,
+      specs: {},
+      brand: { id: 'b-1', name: 'CEGESA', slug: 'cegesa' },
+      productFamily: { id: 'f-1', name: 'VENTILACION', slug: 'ventilacion' },
+      productCategory: { id: 'c-1', name: 'VENTILADORES', slug: 'ventiladores', productFamilyId: 'f-1' },
+      images: [],
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+
+    const ventiladorPie: any = {
+      ...turboProduct,
+      id: 'p-vent',
+      sku: '0201361',
+      name: 'VENTILADOR DE PIE 20" METALICO',
+      gescomName: 'VENTILADOR DE PIE 20" METALICO',
+      slug: 'ventilador-de-pie-20',
+    };
+
+    vi.mocked(prisma.product.findMany).mockResolvedValueOnce([turboProduct, ventiladorPie]);
+
+    const res = await getProducts({ search: 'ventiladores' });
+
+    const firstCallArgs = vi.mocked(prisma.product.findMany).mock.calls[0][0] as any;
+    const orClauses = firstCallArgs.where.AND[0].OR as any[];
+
+    expect(orClauses.some((c) => 'description' in c)).toBe(false);
+    expect(orClauses.some((c) => c.name?.contains === 'ventilador')).toBe(true);
+    expect(prisma.product.findMany).toHaveBeenCalledTimes(1);
+    expect(res.items.map((i) => i.id)).toEqual(['p-vent', 'p-turbo']);
+  });
+
+  it('usa description como respaldo solo cuando la búsqueda principal no arroja resultados', async () => {
+    vi.mocked(prisma.product.findMany)
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([]);
+
+    await getProducts({ search: 'bolillero' });
+
+    expect(prisma.product.findMany).toHaveBeenCalledTimes(2);
+    const secondCallArgs = vi.mocked(prisma.product.findMany).mock.calls[1][0] as any;
+    const orClauses = secondCallArgs.where.AND[0].OR as any[];
+    expect(orClauses.some((c) => 'description' in c)).toBe(true);
+  });
 });
