@@ -227,10 +227,10 @@ export default function Footer() {
                 <li className="flex items-start gap-3">
                   <Mail className="h-4 w-4 text-brand-red shrink-0 mt-0.5" />
                   <a
-                    href="mailto:contacto@papesconfort.com.ar"
+                    href="mailto:papesconfort@gmail.com"
                     className="hover:text-white transition-colors"
                   >
-                    contacto@papesconfort.com.ar
+                    papesconfort@gmail.com
                   </a>
                 </li>
                 <li className="flex items-start gap-3">
