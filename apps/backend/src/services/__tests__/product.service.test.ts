@@ -235,4 +235,18 @@ describe('ProductService - getProducts sorting and offer filters', () => {
     const orClauses = secondCallArgs.where.AND[0].OR as any[];
     expect(orClauses.some((c) => 'description' in c)).toBe(true);
   });
+
+  it('filtra estrictamente por rubro (productFamily.slug insensible a mayúsculas) cuando se pasa typeSlug', async () => {
+    await getProducts({ typeSlug: 'Televisores' });
+
+    expect(prisma.product.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          productFamily: {
+            slug: { equals: 'Televisores', mode: 'insensitive' },
+          },
+        }),
+      })
+    );
+  });
 });

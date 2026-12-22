@@ -22,6 +22,7 @@ import {
   DEFAULT_OUTLET_SECTION,
   HomeAboutDto,
   DEFAULT_ABOUT_SECTION,
+  CatalogFamilyItem,
 } from '@papes-confort/shared';
 import { fetchApi } from '../lib/api';
 
@@ -32,11 +33,20 @@ export default function HomePage() {
   const [outletConfig, setOutletConfig] = useState<HomeOutletDto>(DEFAULT_OUTLET_SECTION);
   const [aboutConfig, setAboutConfig] = useState<HomeAboutDto>(DEFAULT_ABOUT_SECTION);
   const [whatsappNumber, setWhatsappNumber] = useState<string>('');
+  const [families, setFamilies] = useState<CatalogFamilyItem[]>([]);
 
   useEffect(() => {
     async function loadLandingSettings() {
       try {
-        const res = await fetchApi<Record<string, string>>('/api/settings/public');
+        const [res, categoriesRes] = await Promise.all([
+          fetchApi<Record<string, string>>('/api/settings/public'),
+          fetchApi<CatalogFamilyItem[]>('/api/categories'),
+        ]);
+
+        if (categoriesRes.success && Array.isArray(categoriesRes.data)) {
+          setFamilies(categoriesRes.data);
+        }
+
         if (res.success && res.data) {
           if (res.data.whatsapp_number) {
             setWhatsappNumber(res.data.whatsapp_number);
@@ -112,13 +122,13 @@ export default function HomePage() {
   return (
     <div className="w-full bg-slate-50/50 pb-8">
       {/* 1. Hero Editorial */}
-      <EditorialHero bannerConfig={heroBanner} />
+      <EditorialHero bannerConfig={heroBanner} families={families} />
 
       {/* 3. Carrusel de Banners Promocionales (Flyers) */}
       <FlyersCarousel />
 
       {/* 4. Comprá por categoría */}
-      <CategoryGrid cards={categoryCards} />
+      <CategoryGrid cards={categoryCards} families={families} />
 
       {/* 5. Acceso directo al Rubro Outlet */}
       <OutletSection outletConfig={outletConfig} whatsappNumber={whatsappNumber} />
@@ -127,7 +137,7 @@ export default function HomePage() {
       <FeaturedProducts />
 
       {/* 6. Bloque de Ofertas de la Semana */}
-      <WeeklyOffer offerConfig={weeklyOffer} />
+      <WeeklyOffer offerConfig={weeklyOffer} families={families} />
 
       {/* 7. Muro de Marcas Oficiales */}
       <BrandWall />

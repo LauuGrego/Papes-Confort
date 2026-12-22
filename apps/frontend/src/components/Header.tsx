@@ -98,14 +98,26 @@ export default function Header() {
   const [mobileExpandedSection, setMobileExpandedSection] = useState<'ofertas' | 'rubros' | 'marcas' | null>(null);
 
   useEffect(() => {
-    if (typeof window !== 'undefined' && pathname === '/catalogo') {
+    if (typeof window === 'undefined') return;
+    if (pathname === '/catalogo') {
       const params = new URLSearchParams(window.location.search);
-      const searchVal = params.get('search');
-      if (searchVal !== null) {
-        setSearchQuery(searchVal);
-      }
+      setSearchQuery(params.get('search') || '');
+    } else {
+      setSearchQuery('');
     }
   }, [pathname]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleCatalogSearchSync = (event: Event) => {
+      const customEvent = event as CustomEvent<string>;
+      setSearchQuery(typeof customEvent.detail === 'string' ? customEvent.detail : '');
+    };
+    window.addEventListener('papes:catalog-search-sync', handleCatalogSearchSync);
+    return () => {
+      window.removeEventListener('papes:catalog-search-sync', handleCatalogSearchSync);
+    };
+  }, []);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();

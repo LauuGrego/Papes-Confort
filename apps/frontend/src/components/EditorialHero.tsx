@@ -4,16 +4,27 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, Tag, ChevronLeft, ChevronRight } from 'lucide-react';
-import { HomeHeroBannerDto, DEFAULT_HERO_BANNER } from '@papes-confort/shared';
+import {
+  HomeHeroBannerDto,
+  DEFAULT_HERO_BANNER,
+  CatalogFamilyItem,
+  resolveRubroFromTerm,
+} from '@papes-confort/shared';
 
 interface EditorialHeroProps {
   bannerConfig?: HomeHeroBannerDto;
+  families?: CatalogFamilyItem[];
 }
 
-export default function EditorialHero({ bannerConfig }: EditorialHeroProps) {
+export default function EditorialHero({ bannerConfig, families = [] }: EditorialHeroProps) {
   const router = useRouter();
 
   const handleQuickSearch = (term: string) => {
+    const rubroTarget = resolveRubroFromTerm(term, families);
+    if (rubroTarget) {
+      router.push(rubroTarget.href);
+      return;
+    }
     router.push(`/catalogo?search=${encodeURIComponent(term)}`);
   };
 

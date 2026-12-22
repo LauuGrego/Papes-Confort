@@ -3,13 +3,20 @@
 import React from 'react';
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
-import { HomeCategoryCardDto, DEFAULT_CATEGORY_CARDS } from '@papes-confort/shared';
+import {
+  HomeCategoryCardDto,
+  DEFAULT_CATEGORY_CARDS,
+  CatalogFamilyItem,
+  resolveCategoryCardTarget,
+  formatRubroDisplayName,
+} from '@papes-confort/shared';
 
 interface CategoryGridProps {
   cards?: HomeCategoryCardDto[];
+  families?: CatalogFamilyItem[];
 }
 
-export default function CategoryGrid({ cards }: CategoryGridProps) {
+export default function CategoryGrid({ cards, families = [] }: CategoryGridProps) {
   const activeCards = (cards && cards.length > 0 ? cards : DEFAULT_CATEGORY_CARDS)
     .filter((c) => c.isActive !== false)
     .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
@@ -37,12 +44,18 @@ export default function CategoryGrid({ cards }: CategoryGridProps) {
           </Link>
         </div>
 
-        {/* Grilla visual de 8 tarjetas */}
+        {/* Grilla visual de tarjetas por rubro */}
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5 sm:gap-5">
-          {activeCards.map((cat) => (
+          {activeCards.map((cat) => {
+            const target = resolveCategoryCardTarget(cat, families);
+            const displayName =
+              target.shouldUseFamilyName && target.familyName
+                ? formatRubroDisplayName(target.familyName)
+                : cat.name;
+            return (
             <Link
               key={cat.id}
-              href={cat.href}
+              href={target.href}
               className="group relative flex flex-col justify-end overflow-hidden rounded-2xl md:rounded-3xl border border-slate-200/80 bg-slate-900 aspect-[4/5] sm:aspect-[3/4] shadow-sm hover:shadow-xl hover:border-brand-red/30 transition-all duration-300 transform hover:-translate-y-1"
             >
               {/* Fotografía de producto real desde Cloudinary */}
@@ -54,7 +67,7 @@ export default function CategoryGrid({ cards }: CategoryGridProps) {
               )}
               <img
                 src={cat.image}
-                alt={cat.name}
+                alt={displayName}
                 className={`absolute inset-0 h-full w-full transition-transform duration-500 group-hover:scale-105 relative z-10 ${
                   cat.objectFit === 'contain' ? 'object-contain p-3 mx-auto' : 'object-cover object-center'
                 }`}
@@ -69,7 +82,7 @@ export default function CategoryGrid({ cards }: CategoryGridProps) {
               {/* Contenido textual */}
               <div className="relative z-10 p-3.5 sm:p-5 flex flex-col justify-end">
                 <span className="font-display text-base sm:text-lg lg:text-xl font-bold text-white group-hover:text-red-200 transition-colors">
-                  {cat.name}
+                  {displayName}
                 </span>
                 <span className="text-[11px] sm:text-xs text-slate-300 mt-0.5 opacity-90 font-light leading-snug">
                   {cat.description}
@@ -81,7 +94,8 @@ export default function CategoryGrid({ cards }: CategoryGridProps) {
                 </div>
               </div>
             </Link>
-          ))}
+            );
+          })}
         </div>
       </div>
     </section>

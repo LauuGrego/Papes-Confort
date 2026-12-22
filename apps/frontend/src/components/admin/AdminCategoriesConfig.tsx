@@ -12,7 +12,14 @@ import {
   RefreshCw,
   Trash2,
 } from 'lucide-react';
-import { HomeCategoryCardDto, DEFAULT_CATEGORY_CARDS } from '@papes-confort/shared';
+import {
+  HomeCategoryCardDto,
+  DEFAULT_CATEGORY_CARDS,
+  CatalogFamilyItem,
+  resolveCategoryCardTarget,
+  buildCatalogCategoryHref,
+  formatRubroDisplayName,
+} from '@papes-confort/shared';
 import { fetchApi } from '../../lib/api';
 
 interface AdminCategoriesConfigProps {
@@ -27,12 +34,31 @@ export default function AdminCategoriesConfig({
   const [cards, setCards] = useState<HomeCategoryCardDto[]>(
     initialCards && initialCards.length > 0 ? initialCards : DEFAULT_CATEGORY_CARDS
   );
+  const [families, setFamilies] = useState<CatalogFamilyItem[]>([]);
+  const [loadingFamilies, setLoadingFamilies] = useState(true);
 
   useEffect(() => {
     if (initialCards && initialCards.length > 0) {
       setCards(initialCards);
     }
   }, [initialCards]);
+
+  useEffect(() => {
+    async function loadFamilies() {
+      try {
+        const res = await fetchApi<CatalogFamilyItem[]>('/api/categories', { cache: 'no-store' });
+        if (res.success && Array.isArray(res.data)) {
+          setFamilies(res.data);
+        }
+      } catch (err) {
+        console.error('Error al cargar rubros del catálogo:', err);
+      } finally {
+        setLoadingFamilies(false);
+      }
+    }
+    loadFamilies();
+  }, []);
+
   const [uploadingIdx, setUploadingIdx] = useState<number | null>(null);
   const [saveLoading, setSaveLoading] = useState(false);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -42,6 +68,27 @@ export default function AdminCategoriesConfig({
     setCards((prev) => {
       const copy = [...prev];
       copy[index] = { ...copy[index], [field]: value };
+      return copy;
+    });
+  };
+
+  const handleFamilySelect = (index: number, familySlug: string) => {
+    setCards((prev) => {
+      const copy = [...prev];
+      const current = copy[index];
+      const matchedFamily = families.find((f) => f.slug === familySlug);
+      const nextName = matchedFamily
+        ? formatRubroDisplayName(matchedFamily.name)
+        : familySlug === 'outlet'
+        ? 'Outlet'
+        : current.name;
+
+      copy[index] = {
+        ...current,
+        name: nextName,
+        familySlug: familySlug || undefined,
+        href: familySlug ? buildCatalogCategoryHref(familySlug) : '/catalogo',
+      };
       return copy;
     });
   };
@@ -73,12 +120,14 @@ export default function AdminCategoriesConfig({
 
   const handleAddNewCard = () => {
     const newId = `cat-${Date.now()}`;
+    const firstFamily = families[0];
     const newCard: HomeCategoryCardDto = {
       id: newId,
-      name: 'Nuevo Rubro',
+      name: firstFamily ? formatRubroDisplayName(firstFamily.name) : 'Nuevo Rubro',
       description: 'Productos destacados para el hogar',
       image: 'https://res.cloudinary.com/dotxvd5dc/image/upload/v1789184610/papes-confort/landing/cat_heladeras.jpg',
-      href: '/catalogo',
+      familySlug: firstFamily?.slug,
+      href: firstFamily ? buildCatalogCategoryHref(firstFamily.slug) : '/catalogo',
       isActive: true,
       sortOrder: cards.length + 1,
       objectFit: 'cover',
@@ -99,10 +148,19 @@ export default function AdminCategoriesConfig({
     setSuccessMsg(null);
     setErrorMsg(null);
 
-    const safeCards = (cards.length > 0 ? cards : DEFAULT_CATEGORY_CARDS).map((card, i) => ({
-      ...card,
-      image: card.image?.trim() || DEFAULT_CATEGORY_CARDS[i % DEFAULT_CATEGORY_CARDS.length].image,
-    }));
+    const safeCards = (cards.length > 0 ? cards : DEFAULT_CATEGORY_CARDS).map((card, i) => {
+      const resolved = resolveCategoryCardTarget(card, families);
+      return {
+        ...card,
+        name:
+          resolved.shouldUseFamilyName && resolved.familyName
+            ? formatRubroDisplayName(resolved.familyName)
+            : card.name,
+        familySlug: resolved.familySlug,
+        href: resolved.href,
+        image: card.image?.trim() || DEFAULT_CATEGORY_CARDS[i % DEFAULT_CATEGORY_CARDS.length].image,
+      };
+    });
 
     const res = await fetchApi<Record<string, string>>('/api/admin/settings', {
       method: 'PUT',
@@ -112,6 +170,7 @@ export default function AdminCategoriesConfig({
     });
 
     if (res.success) {
+      setCards(safeCards);
       setSuccessMsg('Tarjetas de categorías guardadas correctamente.');
       if (onSaved) onSaved(safeCards);
     } else {
@@ -298,32 +357,75 @@ export default function AdminCategoriesConfig({
               </div>
             </div>
 
-            {/* Campos de texto */}
-            <div className="space-y-2.5">
-              <div>
-                <label className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">
-                  Nombre del Rubro
-                </label>
-                <input
-                  type="text"
-                  value={card.name}
-                  onChange={(e) => handleCardChange(idx, 'name', e.target.value)}
-                  className="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-800 outline-none focus:border-brand-red focus:ring-2 focus:ring-brand-red/10"
-                />
-              </div>
+            {/* Campos de texto y Rubro del catálogo */}
+            {(() => {
+              const resolved = resolveCategoryCardTarget(card, families);
+              const selectedFamilySlug =
+                (card.familySlug && families.some((f) => f.slug === card.familySlug)
+                  ? card.familySlug
+                  : resolved.matched
+                  ? resolved.familySlug
+                  : card.familySlug) || '';
+              const selectedFamily = families.find(
+                (f) => f.slug.toLowerCase() === selectedFamilySlug.toLowerCase()
+              );
+              const hasOutletInFamilies = families.some((f) => f.slug.toLowerCase() === 'outlet');
 
-              <div>
-                <label className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">
-                  Descripción
-                </label>
-                <input
-                  type="text"
-                  value={card.description}
-                  onChange={(e) => handleCardChange(idx, 'description', e.target.value)}
-                  className="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs text-slate-600 outline-none focus:border-brand-red focus:ring-2 focus:ring-brand-red/10"
-                />
-              </div>
-            </div>
+              return (
+                <div className="space-y-2.5 mt-2.5">
+                  <div>
+                    <label className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">
+                      Rubro del Catálogo
+                    </label>
+                    <select
+                      value={selectedFamily ? selectedFamily.slug : selectedFamilySlug === 'outlet' ? 'outlet' : ''}
+                      disabled={loadingFamilies}
+                      onChange={(e) => handleFamilySelect(idx, e.target.value)}
+                      className="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-800 outline-none focus:border-brand-red focus:ring-2 focus:ring-brand-red/10 cursor-pointer disabled:opacity-60"
+                    >
+                      <option value="">
+                        {loadingFamilies ? 'Cargando rubros...' : '— Seleccionar rubro —'}
+                      </option>
+                      {families.map((fam) => (
+                        <option key={fam.id} value={fam.slug}>
+                          {fam.name} ({fam.productCount || 0})
+                        </option>
+                      ))}
+                      {!hasOutletInFamilies && <option value="outlet">Outlet</option>}
+                    </select>
+                    {!loadingFamilies && !selectedFamily && selectedFamilySlug !== 'outlet' && (
+                      <p className="text-[10px] text-amber-600 font-medium mt-1">
+                        Seleccioná el rubro real del catálogo para esta tarjeta.
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">
+                      Nombre del Rubro
+                    </label>
+                    <input
+                      type="text"
+                      value={card.name}
+                      onChange={(e) => handleCardChange(idx, 'name', e.target.value)}
+                      className="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-800 outline-none focus:border-brand-red focus:ring-2 focus:ring-brand-red/10"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">
+                      Descripción
+                    </label>
+                    <input
+                      type="text"
+                      value={card.description}
+                      onChange={(e) => handleCardChange(idx, 'description', e.target.value)}
+                      className="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs text-slate-600 outline-none focus:border-brand-red focus:ring-2 focus:ring-brand-red/10"
+                    />
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         ))}
       </div>

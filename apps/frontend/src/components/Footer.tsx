@@ -17,18 +17,29 @@ import {
   Facebook,
 } from 'lucide-react';
 import { fetchApi } from '../lib/api';
-import { DEFAULT_SETTINGS } from '@papes-confort/shared';
+import {
+  DEFAULT_SETTINGS,
+  CatalogFamilyItem,
+  resolveCategoryCardTarget,
+} from '@papes-confort/shared';
 
 export default function Footer() {
   const pathname = usePathname();
   const [whatsappNumber, setWhatsappNumber] = useState('5493445454261');
   const [businessHours, setBusinessHours] = useState<string>(DEFAULT_SETTINGS.business_hours);
+  const [families, setFamilies] = useState<CatalogFamilyItem[]>([]);
   const [activeModal, setActiveModal] = useState<'terminos' | 'privacidad' | 'garantias' | 'envios' | null>(null);
 
   useEffect(() => {
     async function loadSettings() {
       try {
-        const res = await fetchApi<{ whatsapp_number?: string; business_hours?: string }>('/api/settings/public');
+        const [res, categoriesRes] = await Promise.all([
+          fetchApi<{ whatsapp_number?: string; business_hours?: string }>('/api/settings/public'),
+          fetchApi<CatalogFamilyItem[]>('/api/categories'),
+        ]);
+        if (categoriesRes.success && Array.isArray(categoriesRes.data)) {
+          setFamilies(categoriesRes.data);
+        }
         if (res.success && res.data) {
           if (res.data.whatsapp_number) {
             setWhatsappNumber(res.data.whatsapp_number);
@@ -139,17 +150,26 @@ export default function Footer() {
                   </Link>
                 </li>
                 <li>
-                  <Link href="/catalogo?search=aire" className="hover:text-white transition-colors duration-150">
+                  <Link
+                    href={resolveCategoryCardTarget({ id: 'climatizacion', name: 'Climatización', href: '/catalogo?type=climatizacion', familySlug: 'climatizacion' }, families).href}
+                    className="hover:text-white transition-colors duration-150"
+                  >
                     Climatización
                   </Link>
                 </li>
                 <li>
-                  <Link href="/catalogo?search=heladera" className="hover:text-white transition-colors duration-150">
+                  <Link
+                    href={resolveCategoryCardTarget({ id: 'heladeras', name: 'Heladeras y Freezers', href: '/catalogo?type=heladeras', familySlug: 'heladeras' }, families).href}
+                    className="hover:text-white transition-colors duration-150"
+                  >
                     Heladeras y Freezers
                   </Link>
                 </li>
                 <li>
-                  <Link href="/catalogo?search=lavarropas" className="hover:text-white transition-colors duration-150">
+                  <Link
+                    href={resolveCategoryCardTarget({ id: 'lavarropas', name: 'Lavarropas', href: '/catalogo?type=lavarropas', familySlug: 'lavarropas' }, families).href}
+                    className="hover:text-white transition-colors duration-150"
+                  >
                     Lavarropas
                   </Link>
                 </li>

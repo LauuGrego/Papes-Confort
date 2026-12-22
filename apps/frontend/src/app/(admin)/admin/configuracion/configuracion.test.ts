@@ -11,6 +11,9 @@ import {
   DEFAULT_INSTALLMENTS_CONFIG,
   InstallmentsConfigDto,
   DEFAULT_SETTINGS,
+  CatalogFamilyItem,
+  resolveCategoryCardTarget,
+  resolveRubroFromTerm,
 } from '@papes-confort/shared';
 import { computeInstallmentAmount } from '../../../../stores/installments';
 
@@ -136,6 +139,164 @@ describe('Admin Configuration & Landing Page Logic Tests', () => {
       // Modify first category
       categories[0] = { ...categories[0], name: 'Smart TVs 4K' };
       expect(categories[0].name).toBe('Smart TVs 4K');
+    });
+
+    it('default category cards should link by rubro (?type=) and never by free-text search (?search=)', () => {
+      for (const card of DEFAULT_CATEGORY_CARDS) {
+        expect(card.href).toMatch(/^\/catalogo\?type=/);
+        expect(card.href).not.toContain('search=');
+        expect(card.familySlug).toBeTruthy();
+      }
+      expect(DEFAULT_WEEKLY_OFFER.linkUrl).not.toContain('search=');
+    });
+
+    it('should resolve legacy ?search=tv category card to real Televisores rubro and never match ATV vehicles', () => {
+      const families: CatalogFamilyItem[] = [
+        {
+          id: 'fam-rodados',
+          name: 'RODADOS',
+          slug: 'rodados',
+          productCount: 25,
+          categories: [
+            { id: 'cat-atv', name: 'COCHES ATV', slug: 'rubro-rodados-subrubro-coches-atv', productCount: 10 },
+          ],
+        },
+        {
+          id: 'fam-tv',
+          name: 'TELEVISORES',
+          slug: 'televisores',
+          productCount: 18,
+          categories: [
+            { id: 'cat-smart', name: 'SMART TV', slug: 'rubro-televisores-subrubro-smart-tv', productCount: 18 },
+          ],
+        },
+        {
+          id: 'fam-heladeras',
+          name: 'HELADERAS Y FREEZERS',
+          slug: 'heladeras-y-freezers',
+          productCount: 30,
+          categories: [],
+        },
+      ];
+
+      const legacyTvCard = {
+        id: 'television',
+        name: 'Televisión',
+        href: '/catalogo?search=tv',
+      };
+
+      const resolvedTv = resolveCategoryCardTarget(legacyTvCard, families);
+      expect(resolvedTv.matched).toBe(true);
+      expect(resolvedTv.familySlug).toBe('televisores');
+      expect(resolvedTv.href).toBe('/catalogo?type=televisores');
+      expect(resolvedTv.href).not.toContain('search=');
+
+      const legacyHeladeraCard = {
+        id: 'heladeras',
+        name: 'Heladeras',
+        href: '/catalogo?search=heladera',
+      };
+      const resolvedHeladera = resolveCategoryCardTarget(legacyHeladeraCard, families);
+      expect(resolvedHeladera.matched).toBe(true);
+      expect(resolvedHeladera.familySlug).toBe('heladeras-y-freezers');
+      expect(resolvedHeladera.href).toBe('/catalogo?type=heladeras-y-freezers');
+    });
+
+    it('should always resolve to parent Rubro (never subrubro) and suggest the Rubro display name when card matched via subrubro', () => {
+      const families: CatalogFamilyItem[] = [
+        {
+          id: 'fam-rodados',
+          name: 'RODADOS',
+          slug: 'rodados',
+          productCount: 25,
+          categories: [
+            { id: 'cat-atv', name: 'COCHES ATV', slug: 'rubro-rodados-subrubro-coches-atv', productCount: 10 },
+          ],
+        },
+        {
+          id: 'fam-av',
+          name: 'AUDIO Y VIDEO',
+          slug: 'audio-y-video',
+          productCount: 40,
+          categories: [
+            { id: 'cat-tv', name: 'TELEVISORES', slug: 'rubro-audio-y-video-subrubro-televisores', productCount: 15 },
+            { id: 'cat-parlantes', name: 'PARLANTES', slug: 'rubro-audio-y-video-subrubro-parlantes', productCount: 25 },
+          ],
+        },
+      ];
+
+      const resolved = resolveCategoryCardTarget(
+        { id: 'television', name: 'Televisión', href: '/catalogo?search=tv' },
+        families
+      );
+      expect(resolved.matched).toBe(true);
+      expect(resolved.familySlug).toBe('audio-y-video');
+      expect(resolved.familyName).toBe('AUDIO Y VIDEO');
+      expect(resolved.shouldUseFamilyName).toBe(true);
+      expect(resolved.href).toBe('/catalogo?type=audio-y-video');
+      expect(resolved.href).not.toContain('categoryId=');
+      expect(resolved.href).not.toContain('search=');
+    });
+
+    it('should respect explicit admin-configured familySlug over heuristics and strip any subrubro', () => {
+      const families: CatalogFamilyItem[] = [
+        {
+          id: 'fam-rodados',
+          name: 'RODADOS',
+          slug: 'rodados',
+          productCount: 25,
+          categories: [
+            { id: 'cat-bici', name: 'BICICLETAS', slug: 'rubro-rodados-subrubro-bicicletas', productCount: 12 },
+          ],
+        },
+        {
+          id: 'fam-tv',
+          name: 'TELEVISORES',
+          slug: 'televisores',
+          productCount: 18,
+          categories: [],
+        },
+      ];
+
+      const resolved = resolveCategoryCardTarget(
+        {
+          id: 'custom-1',
+          name: 'Rodados',
+          href: '/catalogo?type=rodados&categoryId=cat-bici',
+          familySlug: 'rodados',
+        },
+        families
+      );
+
+      expect(resolved.matched).toBe(true);
+      expect(resolved.familySlug).toBe('rodados');
+      expect(resolved.href).toBe('/catalogo?type=rodados');
+      expect(resolved.href).not.toContain('categoryId=');
+    });
+
+    it('should resolve hero trend terms to rubros when matching and return null for unknown keywords', () => {
+      const families: CatalogFamilyItem[] = [
+        {
+          id: 'fam-tv',
+          name: 'TELEVISORES',
+          slug: 'televisores',
+          productCount: 18,
+          categories: [],
+        },
+        {
+          id: 'fam-rodados',
+          name: 'RODADOS',
+          slug: 'rodados',
+          productCount: 25,
+          categories: [
+            { id: 'cat-atv', name: 'COCHES ATV', slug: 'rubro-rodados-subrubro-coches-atv', productCount: 10 },
+          ],
+        },
+      ];
+
+      expect(resolveRubroFromTerm('Smart TV', families)?.href).toBe('/catalogo?type=televisores');
+      expect(resolveRubroFromTerm('Outlet', families)?.href).toBe('/catalogo?type=outlet');
+      expect(resolveRubroFromTerm('Samsung', families)).toBeNull();
     });
 
     it('should handle weekly offer price and countdown configuration', () => {
