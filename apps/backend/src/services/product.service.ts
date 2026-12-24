@@ -295,7 +295,7 @@ export async function getProducts(params: {
       });
     } else {
       baseWhere.productFamily = {
-        slug: params.typeSlug,
+        slug: { equals: params.typeSlug, mode: 'insensitive' },
       };
     }
   }

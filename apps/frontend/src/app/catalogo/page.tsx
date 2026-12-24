@@ -17,7 +17,13 @@ import {
   Check,
 } from 'lucide-react';
 import { fetchApi } from '../../lib/api';
-import { ProductDto, PaginatedResponse, OfferDto } from '@papes-confort/shared';
+import {
+  ProductDto,
+  PaginatedResponse,
+  OfferDto,
+  resolveCategoryCardTarget,
+  buildCatalogCategoryHref,
+} from '@papes-confort/shared';
 import ProductCard from '../../components/products/ProductCard';
 import Pagination from '../../components/Pagination';
 import ProductFiltersSidebar, { FilterState } from '../../components/products/ProductFiltersSidebar';
@@ -163,6 +169,37 @@ function CatalogoContent() {
     loadMetadata();
   }, []);
 
+  // 2b. Si el parámetro ?type= vino con un slug genérico (ej: click rápido antes de cargar rubros),
+  // resolverlo contra el rubro real de GesCom
+  useEffect(() => {
+    if (families.length === 0 || !filters.selectedFamily) return;
+    if (filters.selectedFamily.toLowerCase() === 'outlet') return;
+
+    const exactFamily = families.find(
+      (f) =>
+        f.slug?.toLowerCase() === filters.selectedFamily?.toLowerCase() ||
+        f.id === filters.selectedFamily
+    );
+    if (exactFamily) return;
+
+    const resolved = resolveCategoryCardTarget(
+      {
+        id: filters.selectedFamily,
+        name: filters.selectedFamily,
+        href: buildCatalogCategoryHref(filters.selectedFamily),
+        familySlug: filters.selectedFamily,
+      },
+      families
+    );
+
+    if (resolved.matched && resolved.familySlug && resolved.familySlug !== filters.selectedFamily) {
+      setFilters((prev) => ({
+        ...prev,
+        selectedFamily: resolved.familySlug || null,
+      }));
+    }
+  }, [families, filters.selectedFamily]);
+
   // 3. Fetch products function
   const fetchProducts = useCallback(async () => {
     setLoading(true);
@@ -213,6 +250,7 @@ function CatalogoContent() {
     const qs = params.toString();
     const newUrl = `${window.location.pathname}${qs ? `?${qs}` : ''}`;
     window.history.replaceState(null, '', newUrl);
+    window.dispatchEvent(new CustomEvent('papes:catalog-search-sync', { detail: search }));
   }, [page, search, sort, filters, initialLoaded]);
 
 

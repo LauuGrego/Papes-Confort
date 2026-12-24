@@ -3,19 +3,40 @@
 import React from 'react';
 import Link from 'next/link';
 import { Tag, ArrowRight, ShieldCheck, CreditCard } from 'lucide-react';
-import { HomeWeeklyOfferDto, DEFAULT_WEEKLY_OFFER } from '@papes-confort/shared';
+import {
+  HomeWeeklyOfferDto,
+  DEFAULT_WEEKLY_OFFER,
+  CatalogFamilyItem,
+  resolveCategoryCardTarget,
+  parseCatalogHref,
+} from '@papes-confort/shared';
 
 interface WeeklyOfferProps {
   offerConfig?: HomeWeeklyOfferDto;
+  families?: CatalogFamilyItem[];
 }
 
-export default function WeeklyOffer({ offerConfig }: WeeklyOfferProps) {
+export default function WeeklyOffer({ offerConfig, families = [] }: WeeklyOfferProps) {
   const config = offerConfig ? { ...DEFAULT_WEEKLY_OFFER, ...offerConfig } : DEFAULT_WEEKLY_OFFER;
   const isContain = config.objectFit === 'contain';
   const mainCtaUrl =
     !config.mainCtaUrl || config.mainCtaUrl === '/catalogo'
       ? '/catalogo?offer=all'
       : config.mainCtaUrl;
+
+  const parsedLinkUrl = parseCatalogHref(config.linkUrl);
+  const resolvedLinkUrl =
+    config.linkUrl?.startsWith('/catalogo') && (parsedLinkUrl.search || parsedLinkUrl.type)
+      ? resolveCategoryCardTarget(
+          {
+            id: 'weekly-offer',
+            name: config.tagCategory || '',
+            href: config.linkUrl,
+            familySlug: parsedLinkUrl.type,
+          },
+          families
+        ).href
+      : config.linkUrl;
 
   if (config.isActive === false) {
     return null;
@@ -115,7 +136,7 @@ export default function WeeklyOffer({ offerConfig }: WeeklyOfferProps) {
                   </div>
 
                   <Link
-                    href={config.linkUrl}
+                    href={resolvedLinkUrl}
                     className="inline-flex items-center justify-center px-4 py-2 rounded-full bg-white text-brand-black text-xs font-bold hover:bg-slate-100 transition-colors cursor-pointer"
                   >
                     <span>{config.linkText}</span>
